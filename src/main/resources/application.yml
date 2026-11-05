@@ -1,0 +1,64 @@
+spring:
+  application:
+    name: crypto-payment-charge-service
+  profiles:
+    default: dev
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/cryptopay}
+    username: ${DB_USERNAME:cryptopay}
+    password: ${DB_PASSWORD:}
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+
+server:
+  port: ${SERVER_PORT:8080}
+
+# Which crypto wallet is used. Switching it changes no business code.
+wallet:
+  provider: ${WALLET_PROVIDER:mock}          # mock | bitcoin-regtest
+  mock:
+    currency: BTC
+    initial-balances:                         # created on startup if missing
+      alice: 1.5
+      bob: 0.0001
+      dave: 1
+      merchant: 0
+  bitcoin:
+    rpc-url: ${BITCOIN_RPC_URL:http://localhost:18443}
+    rpc-user: ${BITCOIN_RPC_USER:cryptopay}
+    rpc-password: ${BITCOIN_RPC_PASSWORD:}
+    timeout: 5s
+
+# External client-data service ("ABC").
+abc:
+  provider: ${ABC_PROVIDER:mock}             # mock | http
+  base-url: ${ABC_BASE_URL:http://localhost:9090}
+  timeout: 3s
+  blocked-clients: [dave]                     # used by the mock only
+
+payment:
+  required-confirmations: ${PAYMENT_REQUIRED_CONFIRMATIONS:1}
+  confirmation-job-enabled: true
+  confirmation-check-interval: 5s
+  stuck-after: 2m                             # WITHDRAWING longer than this is checked in the wallet
+
+# Demo merchant and clients, so the service can be shown right after start.
+demo:
+  enabled: ${DEMO_ENABLED:true}
+  api-key: ${DEMO_API_KEY:demo-key}
+
+springdoc:
+  swagger-ui:
+    path: /swagger-ui.html
+    operations-sorter: method
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics
+
+logging:
+  pattern:
+    correlation: "[%X{correlationId:-}] "

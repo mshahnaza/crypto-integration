@@ -1,0 +1,9 @@
+wallet:
+  provider: mock
+abc:
+  provider: mock
+demo:
+  enabled: true
+  api-key: test-key
+payment:
+  confirmation-job-enabled: false

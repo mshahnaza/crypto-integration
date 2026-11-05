@@ -1,0 +1,77 @@
+# Whole system: the service + PostgreSQL + Bitcoin Core (regtest) + a miner that funds demo wallets.
+# Works without a .env file (local defaults); on a server put real secrets into .env (see .env.example).
+services:
+  app:
+    build: .
+    restart: unless-stopped
+    ports:
+      - "${APP_PORT:-8080}:8080"
+    environment:
+      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-dev}
+      DB_URL: jdbc:postgresql://postgres:5432/cryptopay
+      DB_USERNAME: cryptopay
+      DB_PASSWORD: ${DB_PASSWORD:-cryptopay}
+      WALLET_PROVIDER: ${WALLET_PROVIDER:-bitcoin-regtest}
+      BITCOIN_RPC_URL: http://bitcoind:18443
+      BITCOIN_RPC_USER: ${BITCOIN_RPC_USER:-cryptopay}
+      BITCOIN_RPC_PASSWORD: ${BITCOIN_RPC_PASSWORD:-regtest-password}
+      DEMO_API_KEY: ${DEMO_API_KEY:-demo-key}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      bitcoind:
+        condition: service_healthy
+
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: cryptopay
+      POSTGRES_USER: cryptopay
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-cryptopay}
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U cryptopay -d cryptopay"]
+      interval: 5s
+      retries: 20
+
+  bitcoind:
+    image: bitcoin/bitcoin:29.0
+    restart: unless-stopped
+    command:
+      - -regtest
+      - -server
+      - -rpcbind=0.0.0.0
+      - -rpcallowip=0.0.0.0/0
+      - -rpcuser=${BITCOIN_RPC_USER:-cryptopay}
+      - -rpcpassword=${BITCOIN_RPC_PASSWORD:-regtest-password}
+      - -fallbackfee=0.0002
+      - -printtoconsole
+    volumes:
+      - bitcoin-data:/home/bitcoin/.bitcoin
+    healthcheck:
+      test: ["CMD-SHELL", "bitcoin-cli -regtest -rpcuser=$$BITCOIN_RPC_USER -rpcpassword=$$BITCOIN_RPC_PASSWORD getblockchaininfo > /dev/null"]
+      interval: 5s
+      retries: 30
+    environment:
+      BITCOIN_RPC_USER: ${BITCOIN_RPC_USER:-cryptopay}
+      BITCOIN_RPC_PASSWORD: ${BITCOIN_RPC_PASSWORD:-regtest-password}
+
+  regtest-miner:
+    image: bitcoin/bitcoin:29.0
+    restart: unless-stopped
+    entrypoint: ["sh", "/miner.sh"]
+    environment:
+      BITCOIN_RPC_USER: ${BITCOIN_RPC_USER:-cryptopay}
+      BITCOIN_RPC_PASSWORD: ${BITCOIN_RPC_PASSWORD:-regtest-password}
+      BLOCK_INTERVAL: ${BLOCK_INTERVAL:-10}
+    volumes:
+      - ./docker/regtest-miner.sh:/miner.sh:ro
+    depends_on:
+      bitcoind:
+        condition: service_healthy
+
+volumes:
+  postgres-data:
+  bitcoin-data:

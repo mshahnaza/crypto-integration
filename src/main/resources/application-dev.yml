@@ -1,0 +1,9 @@
+# Local development. Real secrets are never stored here: use environment variables / .env.
+spring:
+  datasource:
+    password: ${DB_PASSWORD:cryptopay}
+
+management:
+  endpoint:
+    health:
+      show-details: always
