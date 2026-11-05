@@ -5,6 +5,7 @@ import com.cryptopay.client.port.ClientRegistry;
 import com.cryptopay.payment.domain.FailureCode;
 import com.cryptopay.payment.domain.Payment;
 import com.cryptopay.payment.domain.PaymentStatus;
+import com.cryptopay.payment.port.ConcurrentPaymentUpdateException;
 import com.cryptopay.payment.port.PaymentRepository;
 import com.cryptopay.shared.port.ProviderUnavailableException;
 import com.cryptopay.wallet.port.TransactionStatus;
@@ -14,7 +15,6 @@ import java.util.Optional;
 import java.util.function.Consumer;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.stereotype.Service;
 
 /**
@@ -110,7 +110,7 @@ public class PaymentConfirmationService {
     private void safely(Payment payment, Consumer<Payment> action) {
         try {
             action.accept(payment);
-        } catch (OptimisticLockingFailureException e) {
+        } catch (ConcurrentPaymentUpdateException e) {
             log.debug("Payment {} was handled by another instance", payment.id());
         } catch (ProviderUnavailableException e) {
             log.debug("Payment {}: wallet unavailable, will retry: {}", payment.id(), e.getMessage());

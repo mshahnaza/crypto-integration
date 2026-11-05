@@ -8,6 +8,7 @@ import com.cryptopay.payment.domain.Payment;
 import com.cryptopay.payment.domain.PaymentId;
 import com.cryptopay.payment.domain.PaymentStatus;
 import com.cryptopay.payment.domain.PaymentStatusChange;
+import com.cryptopay.payment.port.ConcurrentPaymentUpdateException;
 import com.cryptopay.payment.port.PaymentRepository;
 import com.cryptopay.shared.domain.CurrencyRegistry;
 import com.cryptopay.shared.domain.Money;
@@ -18,7 +19,6 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
-import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
@@ -98,7 +98,7 @@ class JdbcPaymentRepository implements PaymentRepository {
                         payment.version())
                 .update();
         if (updated == 0) {
-            throw new OptimisticLockingFailureException("Payment " + payment.id() + " was changed concurrently");
+            throw new ConcurrentPaymentUpdateException("Payment " + payment.id() + " was changed concurrently");
         }
         int alreadySaved = jdbc.sql("SELECT count(*) FROM payment_status_history WHERE payment_id = ?")
                 .param(payment.id().value())

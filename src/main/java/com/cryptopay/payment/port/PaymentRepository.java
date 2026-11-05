@@ -20,7 +20,7 @@ public interface PaymentRepository {
     /**
      * Saves status changes of an existing payment.
      *
-     * @throws org.springframework.dao.OptimisticLockingFailureException if someone else changed it meanwhile
+     * @throws com.cryptopay.payment.port.ConcurrentPaymentUpdateException if someone else changed it meanwhile
      */
     void update(Payment payment);
 
