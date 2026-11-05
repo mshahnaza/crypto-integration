@@ -5,6 +5,7 @@ public class BitcoinRpcException extends RuntimeException {
 
     public static final int WALLET_NOT_FOUND = -18;
     public static final int INVALID_ADDRESS_OR_KEY = -5;
+    public static final int INSUFFICIENT_FUNDS = -6;
 
     private final int code;
 

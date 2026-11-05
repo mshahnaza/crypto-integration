@@ -39,8 +39,12 @@ public class PaymentConfirmationService {
     private final PaymentProperties properties;
     private final Clock clock;
 
-    public PaymentConfirmationService(PaymentRepository payments, ClientRegistry clients, WalletGateway wallet,
-                                      PaymentProperties properties, Clock clock) {
+    public PaymentConfirmationService(
+            PaymentRepository payments,
+            ClientRegistry clients,
+            WalletGateway wallet,
+            PaymentProperties properties,
+            Clock clock) {
         this.payments = payments;
         this.clients = clients;
         this.wallet = wallet;
@@ -51,13 +55,13 @@ public class PaymentConfirmationService {
     /** One pass of the background job. */
     public void processPendingPayments() {
         payments.findByStatusUpdatedBefore(PaymentStatus.CONFIRMING, clock.instant(), BATCH_SIZE)
-                .forEach(p -> safely(p, payment -> clientWallet(payment)
-                        .ifPresent(w -> checkConfirmations(payment, w))));
+                .forEach(p ->
+                        safely(p, payment -> clientWallet(payment).ifPresent(w -> checkConfirmations(payment, w))));
 
-        payments.findByStatusUpdatedBefore(PaymentStatus.WITHDRAWING,
-                        clock.instant().minus(properties.stuckAfter()), BATCH_SIZE)
-                .forEach(p -> safely(p, payment -> clientWallet(payment)
-                        .ifPresent(w -> recoverStuckTransfer(payment, w))));
+        payments.findByStatusUpdatedBefore(
+                        PaymentStatus.WITHDRAWING, clock.instant().minus(properties.stuckAfter()), BATCH_SIZE)
+                .forEach(p ->
+                        safely(p, payment -> clientWallet(payment).ifPresent(w -> recoverStuckTransfer(payment, w))));
     }
 
     /** CONFIRMING -> SUCCEEDED once the transaction has enough confirmations. */
@@ -85,7 +89,8 @@ public class PaymentConfirmationService {
 
     /** WITHDRAWING for too long: find out in the wallet whether the money actually moved. */
     void recoverStuckTransfer(Payment payment, String clientWallet) {
-        Optional<String> txId = wallet.findTransferByReference(clientWallet, payment.id().toString());
+        Optional<String> txId =
+                wallet.findTransferByReference(clientWallet, payment.id().toString());
         if (txId.isPresent()) {
             log.info("Payment {}: lost transfer found in wallet, tx {}", payment.id(), txId.get());
             payment.markTransferSent(txId.get(), clock.instant());

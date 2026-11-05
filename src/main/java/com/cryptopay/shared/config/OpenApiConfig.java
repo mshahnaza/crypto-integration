@@ -21,10 +21,13 @@ public class OpenApiConfig {
                         .version("v1")
                         .description("Charges a merchant's client from the client's crypto wallet. "
                                 + "Press 'Authorize' and enter the merchant API key (demo: demo-key)."))
-                .components(new Components().addSecuritySchemes(API_KEY, new SecurityScheme()
-                        .type(SecurityScheme.Type.APIKEY)
-                        .in(SecurityScheme.In.HEADER)
-                        .name("X-API-Key")))
+                .components(new Components()
+                        .addSecuritySchemes(
+                                API_KEY,
+                                new SecurityScheme()
+                                        .type(SecurityScheme.Type.APIKEY)
+                                        .in(SecurityScheme.In.HEADER)
+                                        .name("X-API-Key")))
                 .addSecurityItem(new SecurityRequirement().addList(API_KEY));
     }
 }

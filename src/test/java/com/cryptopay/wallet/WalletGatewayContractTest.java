@@ -35,7 +35,9 @@ public abstract class WalletGatewayContractTest {
         String wallet = createWallet(new BigDecimal("0.5"));
 
         assertThat(gateway().walletExists(wallet)).isTrue();
-        assertThat(gateway().walletExists("missing-" + UUID.randomUUID().toString().substring(0, 8))).isFalse();
+        assertThat(gateway()
+                        .walletExists("missing-" + UUID.randomUUID().toString().substring(0, 8)))
+                .isFalse();
         assertThat(gateway().supports(CurrencyRegistry.BTC)).isTrue();
     }
 
@@ -61,7 +63,8 @@ public abstract class WalletGatewayContractTest {
         assertThat(gateway().findTransferByReference(from, reference)).contains(txId);
         assertThat(gateway().getBalance(to, CurrencyRegistry.BTC)).isEqualTo(btc("0.3"));
         // A blockchain also takes a network fee from the sender, so "at most".
-        assertThat(gateway().getBalance(from, CurrencyRegistry.BTC).isLessThan(btc("0.70000001"))).isTrue();
+        assertThat(gateway().getBalance(from, CurrencyRegistry.BTC).isLessThan(btc("0.70000001")))
+                .isTrue();
     }
 
     @Test

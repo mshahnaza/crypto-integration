@@ -16,21 +16,29 @@ class ArchitectureTest {
 
     @ArchTest
     static final ArchRule domainIsFrameworkFree = noClasses()
-            .that().resideInAPackage("..domain..")
-            .should().dependOnClassesThat().resideInAnyPackage(
-                    "org.springframework..", "jakarta.persistence..", "org.hibernate..", "com.fasterxml..")
+            .that()
+            .resideInAPackage("..domain..")
+            .should()
+            .dependOnClassesThat()
+            .resideInAnyPackage("org.springframework..", "jakarta.persistence..", "org.hibernate..", "com.fasterxml..")
             .because("domain must not depend on frameworks");
 
     @ArchTest
     static final ArchRule domainDoesNotKnowOuterLayers = noClasses()
-            .that().resideInAPackage("..domain..")
-            .should().dependOnClassesThat().resideInAnyPackage("..application..", "..adapter..", "..port..")
+            .that()
+            .resideInAPackage("..domain..")
+            .should()
+            .dependOnClassesThat()
+            .resideInAnyPackage("..application..", "..adapter..", "..port..")
             .allowEmptyShould(true);
 
     @ArchTest
     static final ArchRule applicationDoesNotKnowAdapters = noClasses()
-            .that().resideInAPackage("..application..")
-            .should().dependOnClassesThat().resideInAPackage("..adapter..")
+            .that()
+            .resideInAPackage("..application..")
+            .should()
+            .dependOnClassesThat()
+            .resideInAPackage("..adapter..")
             .allowEmptyShould(true)
             .because("use cases talk to the outside world only through ports");
 }

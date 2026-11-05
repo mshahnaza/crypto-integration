@@ -18,8 +18,7 @@ public final class CurrencyRegistry {
     private final Map<String, Currency> byCode;
 
     public CurrencyRegistry(Collection<Currency> currencies) {
-        this.byCode = currencies.stream()
-                .collect(Collectors.toUnmodifiableMap(Currency::code, Function.identity()));
+        this.byCode = currencies.stream().collect(Collectors.toUnmodifiableMap(Currency::code, Function.identity()));
     }
 
     public static CurrencyRegistry defaults() {

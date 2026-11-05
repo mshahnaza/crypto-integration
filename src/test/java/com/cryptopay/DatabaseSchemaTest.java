@@ -20,8 +20,9 @@ class DatabaseSchemaTest extends AbstractIntegrationTest {
         var tables = jdbc.queryForList(
                 "SELECT table_name FROM information_schema.tables WHERE table_schema = 'public'", String.class);
 
-        assertThat(tables).contains("merchants", "clients", "payments", "payment_status_history",
-                "mock_wallets", "mock_transfers");
+        assertThat(tables)
+                .contains(
+                        "merchants", "clients", "payments", "payment_status_history", "mock_wallets", "mock_transfers");
     }
 
     @Test
@@ -53,8 +54,10 @@ class DatabaseSchemaTest extends AbstractIntegrationTest {
 
     private UUID insertMerchant() {
         UUID id = UUID.randomUUID();
-        jdbc.update("INSERT INTO merchants (id, name, api_key_hash, wallet_ref) VALUES (?, 'shop', ?, 'merchant')",
-                id, id.toString().replace("-", "") + "0".repeat(32));
+        jdbc.update(
+                "INSERT INTO merchants (id, name, api_key_hash, wallet_ref) VALUES (?, 'shop', ?, 'merchant')",
+                id,
+                id.toString().replace("-", "") + "0".repeat(32));
         return id;
     }
 

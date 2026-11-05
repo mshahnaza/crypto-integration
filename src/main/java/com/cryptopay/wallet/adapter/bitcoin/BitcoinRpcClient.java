@@ -10,6 +10,8 @@ import java.nio.charset.StandardCharsets;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.regex.Pattern;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.http.MediaType;
 import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.web.client.RestClient;
@@ -18,10 +20,14 @@ import org.springframework.web.client.RestClientException;
 /**
  * Minimal JSON-RPC client for Bitcoin Core ({@code bitcoind}).
  * Amounts are sent and read as exact decimals (never double), e.g. {@code 0.00010000}.
+ * Technical details (host names, node messages) are only logged; exceptions carry messages that are safe
+ * to show to API callers.
  */
 public class BitcoinRpcClient {
 
+    private static final Logger log = LoggerFactory.getLogger(BitcoinRpcClient.class);
     private static final Pattern WALLET_NAME = Pattern.compile("[A-Za-z0-9_-]{1,64}");
+    private static final String UNAVAILABLE = "wallet node unavailable";
 
     private final RestClient restClient;
     private final ObjectMapper mapper = new ObjectMapper()
@@ -32,8 +38,7 @@ public class BitcoinRpcClient {
         SimpleClientHttpRequestFactory factory = new SimpleClientHttpRequestFactory();
         factory.setConnectTimeout(properties.timeout());
         factory.setReadTimeout(properties.timeout());
-        this.restClient = builder
-                .baseUrl(properties.rpcUrl())
+        this.restClient = builder.baseUrl(properties.rpcUrl())
                 .requestFactory(factory)
                 .defaultHeaders(h -> h.setBasicAuth(properties.rpcUser(), properties.rpcPassword()))
                 .build();
@@ -62,37 +67,51 @@ public class BitcoinRpcClient {
         RawResponse raw;
         try {
             byte[] json = mapper.writeValueAsBytes(body);
-            raw = restClient.post().uri(path)
+            raw = restClient
+                    .post()
+                    .uri(path)
                     .contentType(MediaType.APPLICATION_JSON)
                     .body(json)
-                    .exchange((request, response) -> new RawResponse(response.getStatusCode().value(),
+                    .exchange((request, response) -> new RawResponse(
+                            response.getStatusCode().value(),
                             new String(response.getBody().readAllBytes(), StandardCharsets.UTF_8)));
         } catch (RestClientException | IOException e) {
-            throw new ProviderUnavailableException("Bitcoin node unavailable: " + e.getMessage(), e);
+            log.warn("Bitcoin RPC {} failed: {}", method, e.toString());
+            throw new ProviderUnavailableException(UNAVAILABLE, e);
+        }
+        if (raw == null) {
+            throw new ProviderUnavailableException(UNAVAILABLE);
         }
         return parse(method, raw);
     }
 
     private JsonNode parse(String method, RawResponse raw) {
         if (raw.status() == 401 || raw.status() == 403) {
-            throw new ProviderUnavailableException("Bitcoin node rejected RPC credentials");
+            log.error("Bitcoin node rejected the RPC credentials (HTTP {})", raw.status());
+            throw new ProviderUnavailableException(UNAVAILABLE);
         }
         JsonNode root;
         try {
             root = mapper.readTree(raw.body());
         } catch (IOException e) {
-            throw new ProviderUnavailableException("Bitcoin node returned HTTP " + raw.status() + " for " + method);
+            root = null;
         }
         if (root == null || root.isMissingNode()) {
-            throw new ProviderUnavailableException("Bitcoin node returned HTTP " + raw.status() + " for " + method);
+            log.warn("Bitcoin RPC {} returned HTTP {} without JSON body", method, raw.status());
+            throw new ProviderUnavailableException(UNAVAILABLE);
         }
         JsonNode error = root.path("error");
         if (!error.isMissingNode() && !error.isNull()) {
-            throw new BitcoinRpcException(error.path("code").asInt(), error.path("message").asText());
+            log.info(
+                    "Bitcoin RPC {} error {}: {}",
+                    method,
+                    error.path("code").asInt(),
+                    error.path("message").asText());
+            throw new BitcoinRpcException(
+                    error.path("code").asInt(), error.path("message").asText());
         }
         return root.path("result");
     }
 
-    private record RawResponse(int status, String body) {
-    }
+    private record RawResponse(int status, String body) {}
 }

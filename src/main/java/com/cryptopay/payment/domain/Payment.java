@@ -45,9 +45,16 @@ public final class Payment {
     }
 
     /** Rebuilds a payment loaded from storage. No rules are re-applied: the data was valid when saved. */
-    public static Payment restore(PaymentId id, ChargeRequest request, Instant createdAt, PaymentStatus status,
-                                  FailureCode failureCode, String txId, Instant updatedAt, long version,
-                                  List<PaymentStatusChange> history) {
+    public static Payment restore(
+            PaymentId id,
+            ChargeRequest request,
+            Instant createdAt,
+            PaymentStatus status,
+            FailureCode failureCode,
+            String txId,
+            Instant updatedAt,
+            long version,
+            List<PaymentStatusChange> history) {
         Payment payment = new Payment(id, request, createdAt);
         payment.status = Objects.requireNonNull(status, "status");
         payment.failureCode = failureCode;

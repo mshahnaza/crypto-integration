@@ -10,10 +10,17 @@ import java.math.BigDecimal;
 
 @Schema(description = "Charge a client")
 public record ChargeRequestBody(
-        @Schema(example = "alice") @NotBlank @Size(max = 128) String clientId,
+        @Schema(example = "alice") @NotBlank @Size(max = 128)
+        String clientId,
+
         @Schema(example = "0.01", description = "Exact decimal, max 18 fraction digits")
-        @NotNull @Positive @Digits(integer = 20, fraction = 18) BigDecimal amount,
+        @NotNull
+        @Positive
+        @Digits(integer = 20, fraction = 18)
+        BigDecimal amount,
+
         @Schema(example = "BTC") @NotBlank String currency,
+
         @Schema(example = "order-1001", description = "Optional criteria/reference of the charge, stored as is")
-        @Size(max = 255) String reference) {
-}
+        @Size(max = 255)
+        String reference) {}

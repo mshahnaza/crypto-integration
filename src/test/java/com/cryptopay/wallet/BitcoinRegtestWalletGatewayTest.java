@@ -26,8 +26,15 @@ class BitcoinRegtestWalletGatewayTest extends WalletGatewayContractTest {
 
     @SuppressWarnings("resource")
     static final GenericContainer<?> BITCOIND = new GenericContainer<>("bitcoin/bitcoin:29.0")
-            .withCommand("-regtest", "-server", "-rpcbind=0.0.0.0", "-rpcallowip=0.0.0.0/0",
-                    "-rpcuser=" + RPC_USER, "-rpcpassword=" + RPC_PASSWORD, "-fallbackfee=0.0002", "-printtoconsole")
+            .withCommand(
+                    "-regtest",
+                    "-server",
+                    "-rpcbind=0.0.0.0",
+                    "-rpcallowip=0.0.0.0/0",
+                    "-rpcuser=" + RPC_USER,
+                    "-rpcpassword=" + RPC_PASSWORD,
+                    "-fallbackfee=0.0002",
+                    "-printtoconsole")
             .withExposedPorts(18443)
             .waitingFor(Wait.forLogMessage(".*init message: Done loading.*", 1))
             .withStartupTimeout(Duration.ofMinutes(2));
@@ -41,7 +48,9 @@ class BitcoinRegtestWalletGatewayTest extends WalletGatewayContractTest {
         BITCOIND.start();
         BitcoinProperties properties = new BitcoinProperties(
                 "http://" + BITCOIND.getHost() + ":" + BITCOIND.getMappedPort(18443),
-                RPC_USER, RPC_PASSWORD, Duration.ofSeconds(10));
+                RPC_USER,
+                RPC_PASSWORD,
+                Duration.ofSeconds(10));
         rpc = new BitcoinRpcClient(properties, RestClient.builder());
         gateway = new BitcoinRegtestWalletGateway(properties, RestClient.builder());
 

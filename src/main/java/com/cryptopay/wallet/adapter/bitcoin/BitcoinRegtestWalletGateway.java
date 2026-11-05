@@ -67,7 +67,7 @@ public class BitcoinRegtestWalletGateway implements WalletGateway {
         try {
             return new Money(rpc.callWallet(walletRef, "getbalance", List.of()).decimalValue(), CurrencyRegistry.BTC);
         } catch (BitcoinRpcException e) {
-            throw new ProviderUnavailableException("Cannot read balance of " + walletRef + ": " + e.getMessage(), e);
+            throw new ProviderUnavailableException("wallet node could not read the balance", e);
         }
     }
 
@@ -76,20 +76,30 @@ public class BitcoinRegtestWalletGateway implements WalletGateway {
         // Any RPC error means the node refused, so nothing was sent. Timeouts are NOT caught here:
         // they surface as ProviderUnavailableException because the result is unknown.
         try {
-            String address = rpc.callWallet(request.toWallet(), "getnewaddress", List.of()).asText();
-            return rpc.callWallet(request.fromWallet(), "sendtoaddress", Map.of(
-                    "address", address,
-                    "amount", request.amount().amount(),
-                    "comment", request.reference())).asText();
+            String address = rpc.callWallet(request.toWallet(), "getnewaddress", List.of())
+                    .asText();
+            return rpc.callWallet(
+                            request.fromWallet(),
+                            "sendtoaddress",
+                            Map.of(
+                                    "address", address,
+                                    "amount", request.amount().amount(),
+                                    "comment", request.reference()))
+                    .asText();
         } catch (BitcoinRpcException e) {
-            throw new TransferRejectedException(e.getMessage());
+            throw new TransferRejectedException(
+                    e.code() == BitcoinRpcException.INSUFFICIENT_FUNDS
+                            ? "not enough funds for the amount plus the network fee"
+                            : "wallet node refused the transfer");
         }
     }
 
     @Override
     public TransactionStatus getTransactionStatus(String walletRef, String txId) {
         try {
-            int confirmations = rpc.callWallet(walletRef, "gettransaction", List.of(txId)).path("confirmations").asInt();
+            int confirmations = rpc.callWallet(walletRef, "gettransaction", List.of(txId))
+                    .path("confirmations")
+                    .asInt();
             // Negative confirmations = the transaction conflicts with the chain and will never confirm.
             return confirmations < 0
                     ? TransactionStatus.droppedTransaction()
@@ -98,16 +108,21 @@ public class BitcoinRegtestWalletGateway implements WalletGateway {
             if (e.code() == BitcoinRpcException.INVALID_ADDRESS_OR_KEY) {
                 return TransactionStatus.droppedTransaction(); // unknown transaction
             }
-            throw new ProviderUnavailableException("Cannot read transaction " + txId + ": " + e.getMessage(), e);
+            throw new ProviderUnavailableException("wallet node could not read the transaction", e);
         }
     }
 
     @Override
     public Optional<String> findTransferByReference(String walletRef, String reference) {
-        JsonNode transactions = rpc.callWallet(walletRef, "listtransactions",
-                List.of("*", LIST_TRANSACTIONS_LIMIT, 0));
+        JsonNode transactions;
+        try {
+            transactions = rpc.callWallet(walletRef, "listtransactions", List.of("*", LIST_TRANSACTIONS_LIMIT, 0));
+        } catch (BitcoinRpcException e) {
+            throw new ProviderUnavailableException("wallet node could not list transactions", e);
+        }
         for (JsonNode tx : transactions) {
-            if ("send".equals(tx.path("category").asText()) && reference.equals(tx.path("comment").asText())) {
+            if ("send".equals(tx.path("category").asText())
+                    && reference.equals(tx.path("comment").asText())) {
                 return Optional.of(tx.path("txid").asText());
             }
         }

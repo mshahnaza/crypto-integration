@@ -23,8 +23,11 @@ public record PaymentResponse(
     public record StatusChange(String from, String to, String reason, Instant at) {
 
         static StatusChange of(PaymentStatusChange change) {
-            return new StatusChange(change.from() == null ? null : change.from().name(), change.to().name(),
-                    change.reason(), change.at());
+            return new StatusChange(
+                    change.from() == null ? null : change.from().name(),
+                    change.to().name(),
+                    change.reason(),
+                    change.at());
         }
     }
 
@@ -52,7 +55,8 @@ public record PaymentResponse(
             case CLIENT_NOT_FOUND -> "Client not found";
             case WALLET_NOT_FOUND -> "Client has no crypto wallet";
             case INSUFFICIENT_FUNDS -> "Not enough funds in the client's wallet";
-            case FAILED -> payment.failureCode().map(PaymentResponse::failureMessage).orElse("Payment failed");
+            case FAILED ->
+                payment.failureCode().map(PaymentResponse::failureMessage).orElse("Payment failed");
             default -> "Processing";
         };
     }

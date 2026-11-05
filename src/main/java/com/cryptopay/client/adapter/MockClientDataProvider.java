@@ -21,9 +21,8 @@ class MockClientDataProvider implements ClientDataProvider {
 
     @Override
     public Optional<ClientData> getClientData(ClientId clientId) {
-        ClientStatus status = properties.blockedClients().contains(clientId.value())
-                ? ClientStatus.BLOCKED
-                : ClientStatus.ACTIVE;
+        ClientStatus status =
+                properties.blockedClients().contains(clientId.value()) ? ClientStatus.BLOCKED : ClientStatus.ACTIVE;
         return Optional.of(new ClientData(clientId, "Client " + clientId.value(), status));
     }
 }

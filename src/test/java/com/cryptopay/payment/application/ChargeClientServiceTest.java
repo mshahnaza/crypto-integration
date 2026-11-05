@@ -63,15 +63,15 @@ class ChargeClientServiceTest {
 
     @BeforeEach
     void setUp() {
-        confirmations = new PaymentConfirmationService(payments, clients, wallet,
-                new PaymentProperties(1, Duration.ofMinutes(2)), clock);
-        service = new ChargeClientService(payments, clients, abc, wallet, confirmations,
-                CurrencyRegistry.defaults(), clock);
+        confirmations = new PaymentConfirmationService(
+                payments, clients, wallet, new PaymentProperties(1, Duration.ofMinutes(2)), clock);
+        service = new ChargeClientService(
+                payments, clients, abc, wallet, confirmations, CurrencyRegistry.defaults(), clock);
 
         when(clients.find(any(), eq(new ClientId("alice"))))
                 .thenReturn(Optional.of(new RegisteredClient(new ClientId("alice"), "alice-wallet")));
-        when(abc.getClientData(any())).thenReturn(Optional.of(
-                new ClientData(new ClientId("alice"), "Alice", ClientStatus.ACTIVE)));
+        when(abc.getClientData(any()))
+                .thenReturn(Optional.of(new ClientData(new ClientId("alice"), "Alice", ClientStatus.ACTIVE)));
         when(wallet.supports(CurrencyRegistry.BTC)).thenReturn(true);
         when(wallet.walletExists("alice-wallet")).thenReturn(true);
         when(wallet.getBalance(eq("alice-wallet"), any())).thenReturn(BALANCE);
@@ -106,7 +106,8 @@ class ChargeClientServiceTest {
         assertThat(payment.status()).isEqualTo(PaymentStatus.WITHDRAWING); // unknown result: no guessing
 
         // Later the job finds the transfer in the wallet by our payment id and finishes the payment.
-        when(wallet.findTransferByReference("alice-wallet", payment.id().toString())).thenReturn(Optional.of("tx-9"));
+        when(wallet.findTransferByReference("alice-wallet", payment.id().toString()))
+                .thenReturn(Optional.of("tx-9"));
         when(wallet.getTransactionStatus("alice-wallet", "tx-9")).thenReturn(TransactionStatus.confirmations(1));
         clock.advance(Duration.ofMinutes(3));
         confirmations.processPendingPayments();
@@ -168,8 +169,9 @@ class ChargeClientServiceTest {
     }
 
     private Payment charge(String amount) {
-        return service.charge(new ChargeCommand(MERCHANT, UUID.randomUUID().toString(), "alice",
-                new BigDecimal(amount), "BTC", null)).payment();
+        return service.charge(new ChargeCommand(
+                        MERCHANT, UUID.randomUUID().toString(), "alice", new BigDecimal(amount), "BTC", null))
+                .payment();
     }
 
     /** Simple fake repository that keeps payments in a map. */
@@ -180,8 +182,11 @@ class ChargeClientServiceTest {
         @Override
         public Optional<Payment> insertIfAbsent(Payment payment) {
             Optional<Payment> existing = byId.values().stream()
-                    .filter(p -> p.request().merchantId().equals(payment.request().merchantId())
-                            && p.request().idempotencyKey().equals(payment.request().idempotencyKey()))
+                    .filter(p ->
+                            p.request().merchantId().equals(payment.request().merchantId())
+                                    && p.request()
+                                            .idempotencyKey()
+                                            .equals(payment.request().idempotencyKey()))
                     .findFirst();
             if (existing.isEmpty()) {
                 byId.put(payment.id(), payment);
@@ -204,7 +209,8 @@ class ChargeClientServiceTest {
         @Override
         public List<Payment> findByStatusUpdatedBefore(PaymentStatus status, Instant before, int limit) {
             return new ArrayList<>(byId.values().stream()
-                    .filter(p -> p.status() == status && !p.updatedAt().isAfter(before)).toList());
+                    .filter(p -> p.status() == status && !p.updatedAt().isAfter(before))
+                    .toList());
         }
 
         Payment byId(PaymentId id) {

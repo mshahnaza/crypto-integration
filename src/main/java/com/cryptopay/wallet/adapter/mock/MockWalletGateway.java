@@ -56,7 +56,10 @@ public class MockWalletGateway implements WalletGateway {
     @Override
     public boolean walletExists(String walletRef) {
         return jdbc.sql("SELECT count(*) FROM mock_wallets WHERE wallet_ref = ?")
-                .param(walletRef).query(Long.class).single() > 0;
+                        .param(walletRef)
+                        .query(Long.class)
+                        .single()
+                > 0;
     }
 
     @Override
@@ -95,7 +98,13 @@ public class MockWalletGateway implements WalletGateway {
         jdbc.sql("""
                         INSERT INTO mock_transfers (tx_id, from_wallet, to_wallet, amount, currency, reference, created_at)
                         VALUES (?, ?, ?, ?, ?, ?, ?)""")
-                .params(txId, request.fromWallet(), request.toWallet(), amount, currency, request.reference(),
+                .params(
+                        txId,
+                        request.fromWallet(),
+                        request.toWallet(),
+                        amount,
+                        currency,
+                        request.reference(),
                         Timestamp.from(clock.instant()))
                 .update();
         return txId;
@@ -104,7 +113,10 @@ public class MockWalletGateway implements WalletGateway {
     @Override
     public TransactionStatus getTransactionStatus(String walletRef, String txId) {
         boolean exists = jdbc.sql("SELECT count(*) FROM mock_transfers WHERE tx_id = ?")
-                .param(txId).query(Long.class).single() > 0;
+                        .param(txId)
+                        .query(Long.class)
+                        .single()
+                > 0;
         return exists ? TransactionStatus.confirmations(1) : TransactionStatus.droppedTransaction();
     }
 

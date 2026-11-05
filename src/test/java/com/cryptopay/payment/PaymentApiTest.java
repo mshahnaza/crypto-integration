@@ -42,11 +42,20 @@ class PaymentApiTest extends AbstractIntegrationTest {
     private static final String API_KEY = "test-key";
     private static final UUID DEMO_MERCHANT = UUID.fromString("00000000-0000-0000-0000-000000000001");
 
-    @Autowired MockMvc mvc;
-    @Autowired ObjectMapper json;
-    @Autowired JdbcClient jdbc;
-    @Autowired MockWalletGateway mockWallet;
-    @Autowired ChargeClientUseCase chargeClient;
+    @Autowired
+    MockMvc mvc;
+
+    @Autowired
+    ObjectMapper json;
+
+    @Autowired
+    JdbcClient jdbc;
+
+    @Autowired
+    MockWalletGateway mockWallet;
+
+    @Autowired
+    ChargeClientUseCase chargeClient;
 
     @Test
     void chargesClientSuccessfully() throws Exception {
@@ -61,9 +70,15 @@ class PaymentApiTest extends AbstractIntegrationTest {
                 .andExpect(jsonPath("$.message").value("Charged successfully"))
                 .andExpect(jsonPath("$.amount").value("0.25000000"))
                 .andExpect(jsonPath("$.txId").isNotEmpty())
-                .andExpect(jsonPath("$.history[*].to").value(contains(
-                        "CREATED", "CLIENT_CHECKING", "CLIENT_DATA_REQUESTED", "BALANCE_CHECKING",
-                        "WITHDRAWING", "CONFIRMING", "SUCCEEDED")));
+                .andExpect(jsonPath("$.history[*].to")
+                        .value(contains(
+                                "CREATED",
+                                "CLIENT_CHECKING",
+                                "CLIENT_DATA_REQUESTED",
+                                "BALANCE_CHECKING",
+                                "WITHDRAWING",
+                                "CONFIRMING",
+                                "SUCCEEDED")));
 
         assertThat(balance(client)).isEqualByComparingTo("0.75");
         assertThat(balance("merchant")).isEqualByComparingTo(merchantBefore.add(new BigDecimal("0.25")));
@@ -74,13 +89,20 @@ class PaymentApiTest extends AbstractIntegrationTest {
         String client = clientWithWallet("1.0");
         String key = UUID.randomUUID().toString();
 
-        String first = charge(key, client, "0.1").andExpect(status().isCreated())
-                .andReturn().getResponse().getContentAsString();
-        String second = charge(key, client, "0.1").andExpect(status().isCreated())
+        String first = charge(key, client, "0.1")
+                .andExpect(status().isCreated())
+                .andReturn()
+                .getResponse()
+                .getContentAsString();
+        String second = charge(key, client, "0.1")
+                .andExpect(status().isCreated())
                 .andExpect(header().string("Idempotent-Replayed", "true"))
-                .andReturn().getResponse().getContentAsString();
+                .andReturn()
+                .getResponse()
+                .getContentAsString();
 
-        assertThat(json.readTree(second).get("paymentId")).isEqualTo(json.readTree(first).get("paymentId"));
+        assertThat(json.readTree(second).get("paymentId"))
+                .isEqualTo(json.readTree(first).get("paymentId"));
         assertThat(balance(client)).isEqualByComparingTo("0.9");
     }
 
@@ -116,8 +138,10 @@ class PaymentApiTest extends AbstractIntegrationTest {
 
     @Test
     void invalidRequestsAreRejectedBeforeAnyCharge() throws Exception {
-        mvc.perform(post("/api/v1/payments").header("X-API-Key", API_KEY)
-                        .contentType(MediaType.APPLICATION_JSON).content(body("alice", "0.1", "BTC")))
+        mvc.perform(post("/api/v1/payments")
+                        .header("X-API-Key", API_KEY)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body("alice", "0.1", "BTC")))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("IDEMPOTENCY_KEY_REQUIRED"));
         charge(UUID.randomUUID().toString(), "alice", "-1")
@@ -126,8 +150,7 @@ class PaymentApiTest extends AbstractIntegrationTest {
         perform(UUID.randomUUID().toString(), body("alice", "0.1", "DOGE"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.message").value("Unsupported currency: DOGE"));
-        charge(UUID.randomUUID().toString(), "alice", "0.000000001")
-                .andExpect(status().isBadRequest());
+        charge(UUID.randomUUID().toString(), "alice", "0.000000001").andExpect(status().isBadRequest());
     }
 
     @Test
@@ -143,7 +166,11 @@ class PaymentApiTest extends AbstractIntegrationTest {
     void paymentCanBeReadWithHistoryOnlyByItsMerchant() throws Exception {
         String client = clientWithWallet("1.0");
         String id = json.readTree(charge(UUID.randomUUID().toString(), client, "0.1")
-                .andReturn().getResponse().getContentAsString()).get("paymentId").asText();
+                        .andReturn()
+                        .getResponse()
+                        .getContentAsString())
+                .get("paymentId")
+                .asText();
 
         mvc.perform(get("/api/v1/payments/" + id).header("X-API-Key", API_KEY))
                 .andExpect(status().isOk())
@@ -152,7 +179,8 @@ class PaymentApiTest extends AbstractIntegrationTest {
 
         String otherKey = "other-" + UUID.randomUUID();
         jdbc.sql("INSERT INTO merchants (id, name, api_key_hash, wallet_ref) VALUES (?, 'Other', ?, 'merchant')")
-                .params(UUID.randomUUID(), Hashing.sha256Hex(otherKey)).update();
+                .params(UUID.randomUUID(), Hashing.sha256Hex(otherKey))
+                .update();
         mvc.perform(get("/api/v1/payments/" + id).header("X-API-Key", otherKey))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.code").value("PAYMENT_NOT_FOUND"));
@@ -164,7 +192,8 @@ class PaymentApiTest extends AbstractIntegrationTest {
         List<Callable<PaymentStatus>> tasks = new ArrayList<>();
         for (int i = 0; i < 10; i++) {
             String key = UUID.randomUUID().toString();
-            tasks.add(() -> chargeClient.charge(command(key, client, "0.3")).payment().status());
+            tasks.add(() ->
+                    chargeClient.charge(command(key, client, "0.3")).payment().status());
         }
 
         List<PaymentStatus> results = runInParallel(tasks);
@@ -179,7 +208,11 @@ class PaymentApiTest extends AbstractIntegrationTest {
         String key = UUID.randomUUID().toString();
         List<Callable<String>> tasks = new ArrayList<>();
         for (int i = 0; i < 8; i++) {
-            tasks.add(() -> chargeClient.charge(command(key, client, "0.1")).payment().id().toString());
+            tasks.add(() -> chargeClient
+                    .charge(command(key, client, "0.1"))
+                    .payment()
+                    .id()
+                    .toString());
         }
 
         List<String> paymentIds = runInParallel(tasks);
@@ -221,7 +254,8 @@ class PaymentApiTest extends AbstractIntegrationTest {
         String clientId = "client-" + UUID.randomUUID();
         mockWallet.createWalletIfMissing(clientId, new BigDecimal(balance));
         jdbc.sql("INSERT INTO clients (id, merchant_id, external_id, wallet_ref) VALUES (?, ?, ?, ?)")
-                .params(UUID.randomUUID(), DEMO_MERCHANT, clientId, clientId).update();
+                .params(UUID.randomUUID(), DEMO_MERCHANT, clientId, clientId)
+                .update();
         return clientId;
     }
 

@@ -29,7 +29,8 @@ public record ChargeRequest(
         Objects.requireNonNull(clientId, "clientId");
         Objects.requireNonNull(amount, "amount");
         Objects.requireNonNull(requestHash, "requestHash");
-        if (idempotencyKey == null || idempotencyKey.isBlank()
+        if (idempotencyKey == null
+                || idempotencyKey.isBlank()
                 || idempotencyKey.length() > MAX_IDEMPOTENCY_KEY_LENGTH) {
             throw new DomainValidationException(
                     "Idempotency key must be 1.." + MAX_IDEMPOTENCY_KEY_LENGTH + " characters");

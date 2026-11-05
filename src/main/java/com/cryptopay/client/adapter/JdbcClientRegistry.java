@@ -21,8 +21,8 @@ class JdbcClientRegistry implements ClientRegistry {
     public Optional<RegisteredClient> find(MerchantId merchantId, ClientId clientId) {
         return jdbc.sql("SELECT external_id, wallet_ref FROM clients WHERE merchant_id = ? AND external_id = ?")
                 .params(merchantId.value(), clientId.value())
-                .query((rs, n) -> new RegisteredClient(new ClientId(rs.getString("external_id")),
-                        rs.getString("wallet_ref")))
+                .query((rs, n) ->
+                        new RegisteredClient(new ClientId(rs.getString("external_id")), rs.getString("wallet_ref")))
                 .optional();
     }
 }

@@ -52,7 +52,8 @@ public class ApiKeyAuthFilter extends OncePerRequestFilter {
         if (merchant.isEmpty()) {
             response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
             response.setContentType(MediaType.APPLICATION_JSON_VALUE);
-            objectMapper.writeValue(response.getOutputStream(),
+            objectMapper.writeValue(
+                    response.getOutputStream(),
                     ErrorResponse.of("UNAUTHORIZED", "Missing or invalid " + HEADER + " header"));
             return;
         }

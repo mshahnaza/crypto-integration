@@ -18,8 +18,8 @@ public record Money(BigDecimal amount, Currency currency) {
         }
         BigDecimal stripped = amount.stripTrailingZeros();
         if (stripped.scale() > currency.scale()) {
-            throw new InvalidMoneyException("Amount " + amount.toPlainString() + " has more than "
-                    + currency.scale() + " decimals allowed for " + currency.code());
+            throw new InvalidMoneyException("Amount " + amount.toPlainString() + " has more than " + currency.scale()
+                    + " decimals allowed for " + currency.code());
         }
         amount = amount.setScale(currency.scale()); // exact, never rounds (checked above)
     }

@@ -5,7 +5,10 @@ import java.util.Objects;
 /** Client data returned by the external client-data service ("ABC"). */
 public record ClientData(ClientId id, String fullName, ClientStatus status) {
 
-    public enum ClientStatus { ACTIVE, BLOCKED }
+    public enum ClientStatus {
+        ACTIVE,
+        BLOCKED
+    }
 
     public ClientData {
         Objects.requireNonNull(id, "id");

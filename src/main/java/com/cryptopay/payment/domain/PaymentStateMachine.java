@@ -35,9 +35,9 @@ public final class PaymentStateMachine {
         EnumMap<PaymentStatus, Set<PaymentStatus>> copy = new EnumMap<>(PaymentStatus.class);
         for (PaymentStatus status : PaymentStatus.values()) {
             Set<PaymentStatus> targets = transitions.getOrDefault(status, Set.of());
-            copy.put(status, targets.isEmpty()
-                    ? Collections.emptySet()
-                    : Collections.unmodifiableSet(EnumSet.copyOf(targets)));
+            copy.put(
+                    status,
+                    targets.isEmpty() ? Collections.emptySet() : Collections.unmodifiableSet(EnumSet.copyOf(targets)));
         }
         this.transitions = Collections.unmodifiableMap(copy);
     }

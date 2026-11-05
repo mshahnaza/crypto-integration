@@ -58,10 +58,20 @@ class JdbcPaymentRepository implements PaymentRepository {
                                               updated_at, version)
                         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0)
                         ON CONFLICT (merchant_id, idempotency_key) DO NOTHING""")
-                .params(payment.id().value(), r.merchantId().value(), r.idempotencyKey(), r.requestHash(),
-                        r.clientId().value(), r.amount().amount(), r.amount().currency().code(), r.reference(),
-                        payment.status().name(), failureCode(payment), payment.txId().orElse(null),
-                        ts(payment.createdAt()), ts(payment.updatedAt()))
+                .params(
+                        payment.id().value(),
+                        r.merchantId().value(),
+                        r.idempotencyKey(),
+                        r.requestHash(),
+                        r.clientId().value(),
+                        r.amount().amount(),
+                        r.amount().currency().code(),
+                        r.reference(),
+                        payment.status().name(),
+                        failureCode(payment),
+                        payment.txId().orElse(null),
+                        ts(payment.createdAt()),
+                        ts(payment.updatedAt()))
                 .update();
         if (inserted == 0) {
             return Optional.of(findByIdempotencyKey(r.merchantId(), r.idempotencyKey())
@@ -79,14 +89,21 @@ class JdbcPaymentRepository implements PaymentRepository {
                         UPDATE payments
                         SET status = ?, failure_code = ?, tx_id = ?, updated_at = ?, version = version + 1
                         WHERE id = ? AND version = ?""")
-                .params(payment.status().name(), failureCode(payment), payment.txId().orElse(null),
-                        ts(payment.updatedAt()), payment.id().value(), payment.version())
+                .params(
+                        payment.status().name(),
+                        failureCode(payment),
+                        payment.txId().orElse(null),
+                        ts(payment.updatedAt()),
+                        payment.id().value(),
+                        payment.version())
                 .update();
         if (updated == 0) {
             throw new OptimisticLockingFailureException("Payment " + payment.id() + " was changed concurrently");
         }
         int alreadySaved = jdbc.sql("SELECT count(*) FROM payment_status_history WHERE payment_id = ?")
-                .param(payment.id().value()).query(Integer.class).single();
+                .param(payment.id().value())
+                .query(Integer.class)
+                .single();
         List<PaymentStatusChange> history = payment.history();
         insertHistory(payment.id(), history.subList(alreadySaved, history.size()));
         payment.assignVersion(payment.version() + 1);
@@ -122,8 +139,12 @@ class JdbcPaymentRepository implements PaymentRepository {
             jdbc.sql("""
                             INSERT INTO payment_status_history (payment_id, from_status, to_status, reason, changed_at)
                             VALUES (?, ?, ?, ?, ?)""")
-                    .params(id.value(), change.from() == null ? null : change.from().name(), change.to().name(),
-                            change.reason(), ts(change.at()))
+                    .params(
+                            id.value(),
+                            change.from() == null ? null : change.from().name(),
+                            change.to().name(),
+                            change.reason(),
+                            ts(change.at()))
                     .update();
         }
     }
@@ -138,7 +159,9 @@ class JdbcPaymentRepository implements PaymentRepository {
                 new Money(rs.getBigDecimal("amount"), currencies.get(rs.getString("currency"))),
                 rs.getString("reference"));
         String failureCode = rs.getString("failure_code");
-        return Payment.restore(id, request,
+        return Payment.restore(
+                id,
+                request,
                 rs.getTimestamp("created_at").toInstant(),
                 PaymentStatus.valueOf(rs.getString("status")),
                 failureCode == null ? null : FailureCode.valueOf(failureCode),

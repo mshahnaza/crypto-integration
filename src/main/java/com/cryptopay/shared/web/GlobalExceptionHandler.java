@@ -28,7 +28,9 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(MissingRequestHeaderException.class)
     ResponseEntity<ErrorResponse> missingHeader(MissingRequestHeaderException e) {
         if (PaymentController.IDEMPOTENCY_HEADER.equalsIgnoreCase(e.getHeaderName())) {
-            return error(HttpStatus.BAD_REQUEST, "IDEMPOTENCY_KEY_REQUIRED",
+            return error(
+                    HttpStatus.BAD_REQUEST,
+                    "IDEMPOTENCY_KEY_REQUIRED",
                     "Header " + PaymentController.IDEMPOTENCY_HEADER + " is required");
         }
         return error(HttpStatus.BAD_REQUEST, "VALIDATION_ERROR", "Header " + e.getHeaderName() + " is required");

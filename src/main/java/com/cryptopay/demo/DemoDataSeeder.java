@@ -40,9 +40,7 @@ class DemoDataSeeder implements ApplicationRunner {
     public void run(ApplicationArguments args) {
         jdbc.sql("""
                         INSERT INTO merchants (id, name, api_key_hash, wallet_ref) VALUES (?, 'Demo Shop', ?, 'merchant')
-                        ON CONFLICT (id) DO UPDATE SET api_key_hash = EXCLUDED.api_key_hash""")
-                .params(DEMO_MERCHANT_ID, Hashing.sha256Hex(apiKey))
-                .update();
+                        ON CONFLICT (id) DO UPDATE SET api_key_hash = EXCLUDED.api_key_hash""").params(DEMO_MERCHANT_ID, Hashing.sha256Hex(apiKey)).update();
         client("alice", "alice");
         client("bob", "bob");
         client("carol", null);

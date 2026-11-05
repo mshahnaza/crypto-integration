@@ -21,7 +21,8 @@ public class PaymentConfirmationScheduler {
         this.confirmations = confirmations;
     }
 
-    @Scheduled(fixedDelayString = "${payment.confirmation-check-interval:5s}",
+    @Scheduled(
+            fixedDelayString = "${payment.confirmation-check-interval:5s}",
             initialDelayString = "${payment.confirmation-check-interval:5s}")
     public void run() {
         confirmations.processPendingPayments();

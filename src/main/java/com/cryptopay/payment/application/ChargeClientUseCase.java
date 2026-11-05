@@ -9,11 +9,14 @@ public interface ChargeClientUseCase {
 
     ChargeResult charge(ChargeCommand command);
 
-    record ChargeCommand(Merchant merchant, String idempotencyKey, String clientId, BigDecimal amount,
-                         String currency, String reference) {
-    }
+    record ChargeCommand(
+            Merchant merchant,
+            String idempotencyKey,
+            String clientId,
+            BigDecimal amount,
+            String currency,
+            String reference) {}
 
     /** @param replayed true if this is a repeated request and the stored result is returned */
-    record ChargeResult(Payment payment, boolean replayed) {
-    }
+    record ChargeResult(Payment payment, boolean replayed) {}
 }

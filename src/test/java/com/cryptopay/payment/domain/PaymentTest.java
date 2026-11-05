@@ -81,9 +81,16 @@ class PaymentTest {
         assertThat(p.txId()).contains("tx-abc");
         assertThat(p.failureCode()).isEmpty();
         assertThat(p.updatedAt()).isEqualTo(T0.plusSeconds(60));
-        assertThat(p.history()).extracting(PaymentStatusChange::to)
-                .containsExactly(CREATED, CLIENT_CHECKING, CLIENT_DATA_REQUESTED, BALANCE_CHECKING,
-                        WITHDRAWING, CONFIRMING, SUCCEEDED);
+        assertThat(p.history())
+                .extracting(PaymentStatusChange::to)
+                .containsExactly(
+                        CREATED,
+                        CLIENT_CHECKING,
+                        CLIENT_DATA_REQUESTED,
+                        BALANCE_CHECKING,
+                        WITHDRAWING,
+                        CONFIRMING,
+                        SUCCEEDED);
         assertThat(p.history().get(5).from()).isEqualTo(WITHDRAWING);
     }
 
@@ -100,13 +107,13 @@ class PaymentTest {
 
     @ParameterizedTest(name = "{1} in {0} -> {2}")
     @CsvSource({
-            "CLIENT_CHECKING,       CLIENT_NOT_FOUND,     CLIENT_NOT_FOUND",
-            "CLIENT_CHECKING,       WALLET_NOT_FOUND,     WALLET_NOT_FOUND",
-            "CLIENT_CHECKING,       PROVIDER_UNAVAILABLE, FAILED",
-            "CLIENT_DATA_REQUESTED, CLIENT_REJECTED,      FAILED",
-            "BALANCE_CHECKING,      INSUFFICIENT_FUNDS,   INSUFFICIENT_FUNDS",
-            "BALANCE_CHECKING,      PROVIDER_UNAVAILABLE, FAILED",
-            "WITHDRAWING,           TRANSFER_REJECTED,    FAILED"
+        "CLIENT_CHECKING,       CLIENT_NOT_FOUND,     CLIENT_NOT_FOUND",
+        "CLIENT_CHECKING,       WALLET_NOT_FOUND,     WALLET_NOT_FOUND",
+        "CLIENT_CHECKING,       PROVIDER_UNAVAILABLE, FAILED",
+        "CLIENT_DATA_REQUESTED, CLIENT_REJECTED,      FAILED",
+        "BALANCE_CHECKING,      INSUFFICIENT_FUNDS,   INSUFFICIENT_FUNDS",
+        "BALANCE_CHECKING,      PROVIDER_UNAVAILABLE, FAILED",
+        "WITHDRAWING,           TRANSFER_REJECTED,    FAILED"
     })
     void failureCodeDecidesFinalStatus(PaymentStatus from, FailureCode code, PaymentStatus expected) {
         Payment p = paymentIn(from);
@@ -154,10 +161,8 @@ class PaymentTest {
 
         assertThatThrownBy(() -> p.moveTo(PaymentStatus.FAILED, "x", T0))
                 .isInstanceOf(IllegalPaymentTransitionException.class);
-        assertThatThrownBy(() -> p.moveTo(CONFIRMING, "x", T0))
-                .isInstanceOf(IllegalPaymentTransitionException.class);
-        assertThatThrownBy(() -> p.markTransferSent(" ", T0))
-                .isInstanceOf(IllegalPaymentTransitionException.class);
+        assertThatThrownBy(() -> p.moveTo(CONFIRMING, "x", T0)).isInstanceOf(IllegalPaymentTransitionException.class);
+        assertThatThrownBy(() -> p.markTransferSent(" ", T0)).isInstanceOf(IllegalPaymentTransitionException.class);
         assertThat(p.status()).isEqualTo(WITHDRAWING);
     }
 
@@ -171,8 +176,13 @@ class PaymentTest {
     @Test
     void chargeRequestRejectsZeroAmountAndBlankKey() {
         assertThatThrownBy(() -> request("0")).isInstanceOf(DomainValidationException.class);
-        assertThatThrownBy(() -> new ChargeRequest(new MerchantId(UUID.randomUUID()), " ", "h",
-                new ClientId("c"), Money.of("1", CurrencyRegistry.BTC), null))
+        assertThatThrownBy(() -> new ChargeRequest(
+                        new MerchantId(UUID.randomUUID()),
+                        " ",
+                        "h",
+                        new ClientId("c"),
+                        Money.of("1", CurrencyRegistry.BTC),
+                        null))
                 .isInstanceOf(DomainValidationException.class);
     }
 }

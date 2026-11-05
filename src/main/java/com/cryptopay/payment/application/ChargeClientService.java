@@ -10,7 +10,6 @@ import com.cryptopay.client.domain.ClientId;
 import com.cryptopay.client.domain.RegisteredClient;
 import com.cryptopay.client.port.ClientDataProvider;
 import com.cryptopay.client.port.ClientRegistry;
-import com.cryptopay.merchant.domain.Merchant;
 import com.cryptopay.payment.domain.ChargeRequest;
 import com.cryptopay.payment.domain.FailureCode;
 import com.cryptopay.payment.domain.Payment;
@@ -58,9 +57,14 @@ public class ChargeClientService implements ChargeClientUseCase {
     private final CurrencyRegistry currencies;
     private final Clock clock;
 
-    public ChargeClientService(PaymentRepository payments, ClientRegistry clients, ClientDataProvider clientData,
-                               WalletGateway wallet, PaymentConfirmationService confirmations,
-                               CurrencyRegistry currencies, Clock clock) {
+    public ChargeClientService(
+            PaymentRepository payments,
+            ClientRegistry clients,
+            ClientDataProvider clientData,
+            WalletGateway wallet,
+            PaymentConfirmationService confirmations,
+            CurrencyRegistry currencies,
+            Clock clock) {
         this.payments = payments;
         this.clients = clients;
         this.clientData = clientData;
@@ -80,13 +84,16 @@ public class ChargeClientService implements ChargeClientUseCase {
             if (!existing.get().request().requestHash().equals(request.requestHash())) {
                 throw new DuplicateRequestException(request.idempotencyKey());
             }
-            log.info("Repeated request, returning payment {} without charging again", existing.get().id());
+            log.info(
+                    "Repeated request, returning payment {} without charging again",
+                    existing.get().id());
             return new ChargeResult(existing.get(), true);
         }
 
         log.info("Payment {} created: {} from client {}", payment.id(), request.amount(), request.clientId());
-        checkClientAndFunds(payment).ifPresent(clientWallet ->
-                withdraw(payment, clientWallet, command.merchant().walletRef()));
+        checkClientAndFunds(payment)
+                .ifPresent(clientWallet ->
+                        withdraw(payment, clientWallet, command.merchant().walletRef()));
         log.info("Payment {} finished request with status {}", payment.id(), payment.status());
         return new ChargeResult(payment, false);
     }
@@ -98,7 +105,8 @@ public class ChargeClientService implements ChargeClientUseCase {
             move(payment, CLIENT_CHECKING, "checking client and wallet");
             Optional<RegisteredClient> client = clients.find(request.merchantId(), request.clientId());
             if (client.isEmpty()) {
-                return fail(payment, FailureCode.CLIENT_NOT_FOUND, "client " + request.clientId() + " is not registered");
+                return fail(
+                        payment, FailureCode.CLIENT_NOT_FOUND, "client " + request.clientId() + " is not registered");
             }
             Optional<String> clientWallet = client.get().wallet().filter(wallet::walletExists);
             if (clientWallet.isEmpty()) {
@@ -108,14 +116,20 @@ public class ChargeClientService implements ChargeClientUseCase {
             move(payment, CLIENT_DATA_REQUESTED, "client and wallet found, requesting client data");
             Optional<ClientData> data = clientData.getClientData(request.clientId());
             if (data.isEmpty() || !data.get().isActive()) {
-                return fail(payment, FailureCode.CLIENT_REJECTED,
-                        data.map(d -> "client status is " + d.status()).orElse("client unknown to client-data service"));
+                return fail(
+                        payment,
+                        FailureCode.CLIENT_REJECTED,
+                        data.map(d -> "client status is " + d.status())
+                                .orElse("client unknown to client-data service"));
             }
 
             move(payment, BALANCE_CHECKING, "client data received, checking balance");
-            Money balance = wallet.getBalance(clientWallet.get(), request.amount().currency());
+            Money balance =
+                    wallet.getBalance(clientWallet.get(), request.amount().currency());
             if (balance.isLessThan(request.amount())) {
-                return fail(payment, FailureCode.INSUFFICIENT_FUNDS,
+                return fail(
+                        payment,
+                        FailureCode.INSUFFICIENT_FUNDS,
                         "balance " + balance + " is less than " + request.amount());
             }
 
@@ -123,8 +137,10 @@ public class ChargeClientService implements ChargeClientUseCase {
             move(payment, WITHDRAWING, "balance " + balance + " is enough, sending transfer");
             return clientWallet;
         } catch (ProviderUnavailableException e) {
-            log.warn("Payment {}: provider unavailable before transfer, nothing was charged: {}",
-                    payment.id(), e.getMessage());
+            log.warn(
+                    "Payment {}: provider unavailable before transfer, nothing was charged: {}",
+                    payment.id(),
+                    e.getMessage());
             return fail(payment, FailureCode.PROVIDER_UNAVAILABLE, e.getMessage());
         }
     }
@@ -132,7 +148,10 @@ public class ChargeClientService implements ChargeClientUseCase {
     /** Step 4. */
     private void withdraw(Payment payment, String clientWallet, String merchantWallet) {
         TransferRequest transfer = new TransferRequest(
-                clientWallet, merchantWallet, payment.request().amount(), payment.id().toString());
+                clientWallet,
+                merchantWallet,
+                payment.request().amount(),
+                payment.id().toString());
         String txId;
         try {
             txId = wallet.transfer(transfer);
@@ -142,8 +161,10 @@ public class ChargeClientService implements ChargeClientUseCase {
         } catch (ProviderUnavailableException e) {
             // We do not know if the money moved. Never guess and never retry blindly (risk of double charge):
             // the payment stays WITHDRAWING and PaymentConfirmationService asks the wallet later.
-            log.warn("Payment {}: transfer result unknown, left in WITHDRAWING for recovery: {}",
-                    payment.id(), e.getMessage());
+            log.warn(
+                    "Payment {}: transfer result unknown, left in WITHDRAWING for recovery: {}",
+                    payment.id(),
+                    e.getMessage());
             return;
         }
         payment.markTransferSent(txId, clock.instant());
@@ -155,16 +176,20 @@ public class ChargeClientService implements ChargeClientUseCase {
     }
 
     private ChargeRequest toChargeRequest(ChargeCommand command) {
-        Currency currency = currencies.find(command.currency())
+        Currency currency = currencies
+                .find(command.currency())
                 .filter(wallet::supports)
                 .orElseThrow(() -> new DomainValidationException("Unsupported currency: " + command.currency()));
         Money amount = new Money(command.amount(), currency);
         ClientId clientId = new ClientId(command.clientId());
-        String requestHash = Hashing.sha256Hex(String.join("|",
-                clientId.value(), amount.amount().toPlainString(), currency.code(),
+        String requestHash = Hashing.sha256Hex(String.join(
+                "|",
+                clientId.value(),
+                amount.amount().toPlainString(),
+                currency.code(),
                 Objects.toString(command.reference(), "")));
-        return new ChargeRequest(command.merchant().id(), command.idempotencyKey(), requestHash, clientId,
-                amount, command.reference());
+        return new ChargeRequest(
+                command.merchant().id(), command.idempotencyKey(), requestHash, clientId, amount, command.reference());
     }
 
     private void move(Payment payment, PaymentStatus status, String reason) {

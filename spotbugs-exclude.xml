@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Only false positives are excluded here, each with a reason.
+-->
+<FindBugsFilter>
+    <!-- Spring beans and records keep references to injected collaborators / immutable lists by design. -->
+    <Match>
+        <Bug pattern="EI_EXPOSE_REP,EI_EXPOSE_REP2"/>
+    </Match>
+    <!-- Spring constructor injection: exceptions thrown from constructors are not a finalizer attack vector. -->
+    <Match>
+        <Bug pattern="CT_CONSTRUCTOR_THROW"/>
+    </Match>
+    <!-- The header value is only echoed after matching [A-Za-z0-9-]{1,64}, so no header injection is possible. -->
+    <Match>
+        <Class name="com.cryptopay.shared.web.CorrelationIdFilter"/>
+        <Bug pattern="HRS_REQUEST_PARAMETER_TO_HTTP_HEADER"/>
+    </Match>
+</FindBugsFilter>

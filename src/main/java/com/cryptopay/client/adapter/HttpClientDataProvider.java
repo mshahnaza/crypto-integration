@@ -6,6 +6,8 @@ import com.cryptopay.client.domain.ClientId;
 import com.cryptopay.client.port.ClientDataProvider;
 import com.cryptopay.shared.port.ProviderUnavailableException;
 import java.util.Optional;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.client.SimpleClientHttpRequestFactory;
@@ -21,36 +23,42 @@ import org.springframework.web.client.RestClientException;
 @ConditionalOnProperty(name = "abc.provider", havingValue = "http")
 class HttpClientDataProvider implements ClientDataProvider {
 
+    private static final Logger log = LoggerFactory.getLogger(HttpClientDataProvider.class);
+    private static final String UNAVAILABLE = "client-data service unavailable";
+
     private final RestClient restClient;
 
     HttpClientDataProvider(AbcProperties properties, RestClient.Builder builder) {
         SimpleClientHttpRequestFactory factory = new SimpleClientHttpRequestFactory();
         factory.setConnectTimeout(properties.timeout());
         factory.setReadTimeout(properties.timeout());
-        this.restClient = builder.baseUrl(properties.baseUrl()).requestFactory(factory).build();
+        this.restClient =
+                builder.baseUrl(properties.baseUrl()).requestFactory(factory).build();
     }
 
     @Override
     public Optional<ClientData> getClientData(ClientId clientId) {
         try {
-            AbcClientDto dto = restClient.get()
+            AbcClientDto dto = restClient
+                    .get()
                     .uri("/clients/{id}", clientId.value())
                     .exchange((request, response) -> {
                         if (response.getStatusCode().value() == HttpStatus.NOT_FOUND.value()) {
                             return null;
                         }
                         if (!response.getStatusCode().is2xxSuccessful()) {
-                            throw new ProviderUnavailableException("ABC answered " + response.getStatusCode());
+                            log.warn("ABC answered HTTP {} for a client lookup", response.getStatusCode());
+                            throw new ProviderUnavailableException(UNAVAILABLE);
                         }
                         return response.bodyTo(AbcClientDto.class);
                     });
             return Optional.ofNullable(dto)
                     .map(d -> new ClientData(clientId, d.fullName(), ClientStatus.valueOf(d.status())));
         } catch (RestClientException | IllegalArgumentException e) {
-            throw new ProviderUnavailableException("ABC client-data service unavailable: " + e.getMessage(), e);
+            log.warn("ABC client-data service call failed: {}", e.toString());
+            throw new ProviderUnavailableException(UNAVAILABLE, e);
         }
     }
 
-    record AbcClientDto(String id, String fullName, String status) {
-    }
+    record AbcClientDto(String id, String fullName, String status) {}
 }

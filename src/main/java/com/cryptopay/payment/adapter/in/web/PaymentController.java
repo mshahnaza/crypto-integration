@@ -46,14 +46,17 @@ public class PaymentController {
     }
 
     @PostMapping
-    @Operation(summary = "Charge a client",
-            description = "201 = charged successfully, 202 = sent and waiting for confirmation, "
-                    + "422 = business rejection (see failureCode), 503 = provider unavailable. "
-                    + "Repeating a request with the same Idempotency-Key returns the same payment and never charges twice.")
+    @Operation(
+            summary = "Charge a client",
+            description =
+                    "201 = charged successfully, 202 = sent and waiting for confirmation, "
+                            + "422 = business rejection (see failureCode), 503 = provider unavailable. "
+                            + "Repeating a request with the same Idempotency-Key returns the same payment and never charges twice.")
     public ResponseEntity<PaymentResponse> charge(
             @Parameter(hidden = true) @RequestAttribute(ApiKeyAuthFilter.MERCHANT_ATTRIBUTE) Merchant merchant,
             @Parameter(description = "Unique key per charge, e.g. a UUID", example = "order-1001-attempt-1")
-            @RequestHeader(IDEMPOTENCY_HEADER) String idempotencyKey,
+                    @RequestHeader(IDEMPOTENCY_HEADER)
+                    String idempotencyKey,
             @Valid @RequestBody ChargeRequestBody body) {
 
         ChargeResult result = chargeClient.charge(new ChargeCommand(
@@ -76,9 +79,12 @@ public class PaymentController {
         return switch (payment.status()) {
             case SUCCEEDED -> HttpStatus.CREATED;
             case CLIENT_NOT_FOUND, WALLET_NOT_FOUND, INSUFFICIENT_FUNDS -> HttpStatus.UNPROCESSABLE_ENTITY;
-            case FAILED -> payment.failureCode().filter(c -> c == FailureCode.PROVIDER_UNAVAILABLE).isPresent()
-                    ? HttpStatus.SERVICE_UNAVAILABLE
-                    : HttpStatus.UNPROCESSABLE_ENTITY;
+            case FAILED ->
+                payment.failureCode()
+                                .filter(c -> c == FailureCode.PROVIDER_UNAVAILABLE)
+                                .isPresent()
+                        ? HttpStatus.SERVICE_UNAVAILABLE
+                        : HttpStatus.UNPROCESSABLE_ENTITY;
             default -> HttpStatus.ACCEPTED; // still in progress (CONFIRMING / WITHDRAWING)
         };
     }
