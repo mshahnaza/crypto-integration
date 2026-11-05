@@ -1,0 +1,42 @@
+name: Deploy to VPS (manual)
+
+# Optional. Runs only when started by hand: Actions -> "Deploy to VPS (manual)" -> Run workflow.
+# Needs repository secrets: VPS_HOST, VPS_USER, VPS_SSH_KEY (private key), and optionally VPS_APP_DIR.
+# The server must already have Docker, a clone of this repository and a filled-in .env (see README).
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-24.04
+    environment: production
+    steps:
+      - name: Pull and restart on the server
+        uses: appleboy/ssh-action@v1.2.5
+        env:
+          APP_DIR: ${{ secrets.VPS_APP_DIR || 'app' }}
+        with:
+          host: ${{ secrets.VPS_HOST }}
+          username: ${{ secrets.VPS_USER }}
+          key: ${{ secrets.VPS_SSH_KEY }}
+          envs: APP_DIR
+          script: |
+            set -e
+            cd "$APP_DIR"
+            git pull --ff-only
+            docker compose -f docker-compose.prod.yml up -d --build
+            docker compose -f docker-compose.prod.yml ps
+            for i in $(seq 1 30); do
+              if docker compose -f docker-compose.prod.yml exec -T app wget -qO- http://localhost:8080/actuator/health | grep -q '"UP"'; then
+                echo "healthy"; exit 0
+              fi
+              sleep 5
+            done
+            echo "app did not become healthy"; exit 1
