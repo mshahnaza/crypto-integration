@@ -20,6 +20,8 @@ public final class Payment {
     private final ChargeRequest request;
     private final Instant createdAt;
     private final List<PaymentStatusChange> history;
+    /** Events raised since the last save; the repository stores them in the outbox in the same transaction. */
+    private final List<PaymentCompleted> newEvents = new ArrayList<>();
 
     private PaymentStatus status;
     private FailureCode failureCode;
@@ -76,7 +78,7 @@ public final class Payment {
         if (target == PaymentStatus.CONFIRMING) {
             throw new IllegalPaymentTransitionException("Use markTransferSent(txId, ...) to move to CONFIRMING");
         }
-        apply(target, reason, at);
+        apply(target, reason, at, null);
     }
 
     /** The wallet accepted the transfer; we now wait for blockchain confirmations. */
@@ -84,7 +86,7 @@ public final class Payment {
         if (transactionId == null || transactionId.isBlank()) {
             throw new IllegalPaymentTransitionException("Transaction id is required to move to CONFIRMING");
         }
-        apply(PaymentStatus.CONFIRMING, "transfer sent, tx " + transactionId, at);
+        apply(PaymentStatus.CONFIRMING, "transfer sent, tx " + transactionId, at, null);
         this.txId = transactionId;
     }
 
@@ -92,16 +94,28 @@ public final class Payment {
     public void fail(FailureCode code, String detail, Instant at) {
         Objects.requireNonNull(code, "code");
         String reason = detail == null || detail.isBlank() ? code.name() : code.name() + ": " + detail;
-        apply(code.resultingStatus(), reason, at);
-        this.failureCode = code;
+        apply(code.resultingStatus(), reason, at, code);
     }
 
-    private void apply(PaymentStatus target, String reason, Instant at) {
+    private void apply(PaymentStatus target, String reason, Instant at, FailureCode code) {
         Objects.requireNonNull(at, "at");
         STATE_MACHINE.assertTransition(status, target);
         history.add(new PaymentStatusChange(status, target, Objects.requireNonNull(reason, "reason"), at));
         status = target;
         updatedAt = at;
+        if (code != null) {
+            failureCode = code;
+        }
+        if (isTerminal()) {
+            newEvents.add(new PaymentCompleted(id, request.merchantId(), status, failureCode, at));
+        }
+    }
+
+    /** Returns the events raised since the last call and forgets them (called by the repository on save). */
+    public List<PaymentCompleted> pullNewEvents() {
+        List<PaymentCompleted> events = List.copyOf(newEvents);
+        newEvents.clear();
+        return events;
     }
 
     public boolean isTerminal() {

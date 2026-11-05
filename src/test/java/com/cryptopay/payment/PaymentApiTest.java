@@ -246,7 +246,7 @@ class PaymentApiTest extends AbstractIntegrationTest {
 
     private ChargeCommand command(String key, String clientId, String amount) {
         Merchant merchant = new Merchant(new MerchantId(DEMO_MERCHANT), "Demo Shop", "merchant");
-        return new ChargeCommand(merchant, key, clientId, new BigDecimal(amount), "BTC", null);
+        return new ChargeCommand(merchant, key, clientId, new BigDecimal(amount), "BTC", null, null);
     }
 
     /** A fresh client with its own wallet, so tests do not affect each other. */

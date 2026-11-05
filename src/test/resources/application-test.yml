@@ -7,3 +7,7 @@ demo:
   api-key: test-key
 payment:
   confirmation-job-enabled: false
+callbacks:
+  allow-private-network: true   # tests deliver callbacks to a local HTTP server
+resilience:
+  retry-wait: 10ms

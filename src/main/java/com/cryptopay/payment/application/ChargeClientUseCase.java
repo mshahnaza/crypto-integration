@@ -15,7 +15,8 @@ public interface ChargeClientUseCase {
             String clientId,
             BigDecimal amount,
             String currency,
-            String reference) {}
+            String reference,
+            String callbackUrl) {}
 
     /** @param replayed true if this is a repeated request and the stored result is returned */
     record ChargeResult(Payment payment, boolean replayed) {}

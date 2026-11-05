@@ -187,9 +187,16 @@ public class ChargeClientService implements ChargeClientUseCase {
                 clientId.value(),
                 amount.amount().toPlainString(),
                 currency.code(),
-                Objects.toString(command.reference(), "")));
+                Objects.toString(command.reference(), ""),
+                Objects.toString(command.callbackUrl(), "")));
         return new ChargeRequest(
-                command.merchant().id(), command.idempotencyKey(), requestHash, clientId, amount, command.reference());
+                command.merchant().id(),
+                command.idempotencyKey(),
+                requestHash,
+                clientId,
+                amount,
+                command.reference(),
+                command.callbackUrl());
     }
 
     private void move(Payment payment, PaymentStatus status, String reason) {

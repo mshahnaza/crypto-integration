@@ -5,6 +5,7 @@ import com.cryptopay.merchant.domain.MerchantId;
 import com.cryptopay.payment.domain.ChargeRequest;
 import com.cryptopay.payment.domain.FailureCode;
 import com.cryptopay.payment.domain.Payment;
+import com.cryptopay.payment.domain.PaymentCompleted;
 import com.cryptopay.payment.domain.PaymentId;
 import com.cryptopay.payment.domain.PaymentStatus;
 import com.cryptopay.payment.domain.PaymentStatusChange;
@@ -36,7 +37,7 @@ class JdbcPaymentRepository implements PaymentRepository {
 
     private static final String SELECT_PAYMENT = """
             SELECT id, merchant_id, idempotency_key, request_hash, client_id, amount, currency, reference,
-                   status, failure_code, tx_id, created_at, updated_at, version
+                   callback_url, status, failure_code, tx_id, created_at, updated_at, version
             FROM payments
             """;
 
@@ -54,9 +55,9 @@ class JdbcPaymentRepository implements PaymentRepository {
         ChargeRequest r = payment.request();
         int inserted = jdbc.sql("""
                         INSERT INTO payments (id, merchant_id, idempotency_key, request_hash, client_id, amount,
-                                              currency, reference, status, failure_code, tx_id, created_at,
-                                              updated_at, version)
-                        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0)
+                                              currency, reference, callback_url, status, failure_code, tx_id,
+                                              created_at, updated_at, version)
+                        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0)
                         ON CONFLICT (merchant_id, idempotency_key) DO NOTHING""")
                 .params(
                         payment.id().value(),
@@ -67,6 +68,7 @@ class JdbcPaymentRepository implements PaymentRepository {
                         r.amount().amount(),
                         r.amount().currency().code(),
                         r.reference(),
+                        r.callbackUrl(),
                         payment.status().name(),
                         failureCode(payment),
                         payment.txId().orElse(null),
@@ -78,6 +80,7 @@ class JdbcPaymentRepository implements PaymentRepository {
                     .orElseThrow(() -> new IllegalStateException("Idempotency conflict but no payment found")));
         }
         insertHistory(payment.id(), payment.history());
+        insertEvents(payment);
         payment.assignVersion(0);
         return Optional.empty();
     }
@@ -106,7 +109,17 @@ class JdbcPaymentRepository implements PaymentRepository {
                 .single();
         List<PaymentStatusChange> history = payment.history();
         insertHistory(payment.id(), history.subList(alreadySaved, history.size()));
+        insertEvents(payment); // same transaction as the status change: the event cannot be lost
         payment.assignVersion(payment.version() + 1);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<Payment> findRecent(MerchantId merchantId, int limit) {
+        return jdbc.sql(SELECT_PAYMENT + " WHERE merchant_id = ? ORDER BY created_at DESC LIMIT ?")
+                .params(merchantId.value(), limit)
+                .query(this::mapPayment)
+                .list();
     }
 
     @Override
@@ -134,6 +147,27 @@ class JdbcPaymentRepository implements PaymentRepository {
                 .optional();
     }
 
+    private void insertEvents(Payment payment) {
+        for (PaymentCompleted event : payment.pullNewEvents()) {
+            jdbc.sql("""
+                            INSERT INTO outbox_events (id, payment_id, merchant_id, event_type, payment_status,
+                                                       failure_code, callback_url, occurred_at, next_attempt_at)
+                            VALUES (?, ?, ?, 'PaymentCompleted', ?, ?, ?, ?, ?)""")
+                    .params(
+                            UUID.randomUUID(),
+                            event.paymentId().value(),
+                            event.merchantId().value(),
+                            event.status().name(),
+                            event.failureCode() == null
+                                    ? null
+                                    : event.failureCode().name(),
+                            payment.request().callbackUrl(),
+                            ts(event.occurredAt()),
+                            ts(event.occurredAt()))
+                    .update();
+        }
+    }
+
     private void insertHistory(PaymentId id, List<PaymentStatusChange> changes) {
         for (PaymentStatusChange change : changes) {
             jdbc.sql("""
@@ -157,7 +191,8 @@ class JdbcPaymentRepository implements PaymentRepository {
                 rs.getString("request_hash"),
                 new ClientId(rs.getString("client_id")),
                 new Money(rs.getBigDecimal("amount"), currencies.get(rs.getString("currency"))),
-                rs.getString("reference"));
+                rs.getString("reference"),
+                rs.getString("callback_url"));
         String failureCode = rs.getString("failure_code");
         return Payment.restore(
                 id,

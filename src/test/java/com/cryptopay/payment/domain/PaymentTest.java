@@ -32,7 +32,8 @@ class PaymentTest {
                 "a".repeat(64),
                 new ClientId("client-42"),
                 Money.of(amount, CurrencyRegistry.BTC),
-                "order-7");
+                "order-7",
+                null);
     }
 
     private static Payment newPayment() {
@@ -182,7 +183,49 @@ class PaymentTest {
                         "h",
                         new ClientId("c"),
                         Money.of("1", CurrencyRegistry.BTC),
+                        null,
                         null))
+                .isInstanceOf(DomainValidationException.class);
+    }
+
+    @Test
+    void finalStatusRaisesExactlyOneCompletedEvent() {
+        Payment p = paymentIn(WITHDRAWING);
+        assertThat(p.pullNewEvents()).isEmpty();
+
+        p.markTransferSent("tx-1", T0);
+        assertThat(p.pullNewEvents()).isEmpty();
+        p.moveTo(SUCCEEDED, "confirmed", T0);
+
+        assertThat(p.pullNewEvents()).singleElement().satisfies(e -> {
+            assertThat(e.paymentId()).isEqualTo(p.id());
+            assertThat(e.status()).isEqualTo(SUCCEEDED);
+            assertThat(e.failureCode()).isNull();
+        });
+        assertThat(p.pullNewEvents()).as("events are handed out once").isEmpty();
+    }
+
+    @Test
+    void failureEventCarriesTheFailureCode() {
+        Payment p = paymentIn(BALANCE_CHECKING);
+
+        p.fail(FailureCode.INSUFFICIENT_FUNDS, null, T0);
+
+        assertThat(p.pullNewEvents())
+                .singleElement()
+                .satisfies(e -> assertThat(e.failureCode()).isEqualTo(FailureCode.INSUFFICIENT_FUNDS));
+    }
+
+    @Test
+    void callbackUrlMustBeHttp() {
+        assertThatThrownBy(() -> new ChargeRequest(
+                        new MerchantId(UUID.randomUUID()),
+                        "k",
+                        "h",
+                        new ClientId("c"),
+                        Money.of("1", CurrencyRegistry.BTC),
+                        null,
+                        "javascript:alert(1)"))
                 .isInstanceOf(DomainValidationException.class);
     }
 }

@@ -18,13 +18,17 @@ public interface PaymentRepository {
     Optional<Payment> insertIfAbsent(Payment payment);
 
     /**
-     * Saves status changes of an existing payment.
+     * Saves status changes of an existing payment, its new history rows and its new events (outbox),
+     * all in one transaction.
      *
-     * @throws com.cryptopay.payment.port.ConcurrentPaymentUpdateException if someone else changed it meanwhile
+     * @throws ConcurrentPaymentUpdateException if someone else changed it meanwhile
      */
     void update(Payment payment);
 
     Optional<Payment> findById(PaymentId id, MerchantId merchantId);
 
     List<Payment> findByStatusUpdatedBefore(PaymentStatus status, Instant before, int limit);
+
+    /** Latest payments of one merchant, newest first. */
+    List<Payment> findRecent(MerchantId merchantId, int limit);
 }

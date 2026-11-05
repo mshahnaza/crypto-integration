@@ -170,7 +170,7 @@ class ChargeClientServiceTest {
 
     private Payment charge(String amount) {
         return service.charge(new ChargeCommand(
-                        MERCHANT, UUID.randomUUID().toString(), "alice", new BigDecimal(amount), "BTC", null))
+                        MERCHANT, UUID.randomUUID().toString(), "alice", new BigDecimal(amount), "BTC", null, null))
                 .payment();
     }
 
@@ -211,6 +211,11 @@ class ChargeClientServiceTest {
             return new ArrayList<>(byId.values().stream()
                     .filter(p -> p.status() == status && !p.updatedAt().isAfter(before))
                     .toList());
+        }
+
+        @Override
+        public List<Payment> findRecent(MerchantId merchantId, int limit) {
+            return byId.values().stream().limit(limit).toList();
         }
 
         Payment byId(PaymentId id) {

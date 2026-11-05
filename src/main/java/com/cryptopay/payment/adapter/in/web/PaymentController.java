@@ -13,6 +13,7 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import java.util.List;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -23,6 +24,7 @@ import org.springframework.web.bind.annotation.RequestAttribute;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
@@ -37,7 +39,7 @@ public class PaymentController {
     public static final String IDEMPOTENCY_HEADER = "Idempotency-Key";
     public static final String REPLAYED_HEADER = "Idempotent-Replayed";
 
-    private final ChargeClientUseCase chargeClient;
+    private final ChargeClientUseCase chargeClient; // depends on use-case interfaces only (DIP)
     private final GetPaymentUseCase getPayment;
 
     public PaymentController(ChargeClientUseCase chargeClient, GetPaymentUseCase getPayment) {
@@ -60,7 +62,13 @@ public class PaymentController {
             @Valid @RequestBody ChargeRequestBody body) {
 
         ChargeResult result = chargeClient.charge(new ChargeCommand(
-                merchant, idempotencyKey, body.clientId(), body.amount(), body.currency(), body.reference()));
+                merchant,
+                idempotencyKey,
+                body.clientId(),
+                body.amount(),
+                body.currency(),
+                body.reference(),
+                body.callbackUrl()));
 
         return ResponseEntity.status(httpStatus(result.payment()))
                 .header(REPLAYED_HEADER, String.valueOf(result.replayed()))
@@ -73,6 +81,16 @@ public class PaymentController {
             @Parameter(hidden = true) @RequestAttribute(ApiKeyAuthFilter.MERCHANT_ATTRIBUTE) Merchant merchant,
             @PathVariable UUID paymentId) {
         return PaymentResponse.of(getPayment.getPayment(new PaymentId(paymentId), merchant.id()));
+    }
+
+    @GetMapping
+    @Operation(summary = "Latest payments of the calling merchant, newest first")
+    public List<PaymentResponse> recent(
+            @Parameter(hidden = true) @RequestAttribute(ApiKeyAuthFilter.MERCHANT_ATTRIBUTE) Merchant merchant,
+            @Parameter(description = "1..100") @RequestParam(defaultValue = "20") int limit) {
+        return getPayment.recentPayments(merchant.id(), limit).stream()
+                .map(PaymentResponse::of)
+                .toList();
     }
 
     private static HttpStatus httpStatus(Payment payment) {
