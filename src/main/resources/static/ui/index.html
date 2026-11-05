@@ -1,0 +1,180 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Crypto Pay Demo</title>
+  <!--
+    Example of an additional interface on the same use cases: this page talks ONLY to the public
+    REST API (/api/v1) with an API key, exactly like any external merchant service would.
+  -->
+  <style>
+    :root { --bg:#f6f7f9; --card:#fff; --text:#1d2329; --muted:#66707a; --line:#dde1e6; --accent:#2f6fde;
+            --ok:#1f8a4c; --warn:#b26b00; --bad:#c23b3b; --info:#2f6fde; }
+    @media (prefers-color-scheme: dark) {
+      :root { --bg:#14171a; --card:#1d2125; --text:#e6e9ec; --muted:#9aa4ad; --line:#30363c; --accent:#6c9cff; }
+    }
+    * { box-sizing: border-box; }
+    body { margin:0; font:15px/1.45 system-ui, sans-serif; background:var(--bg); color:var(--text); }
+    main { max-width: 980px; margin: 0 auto; padding: 24px 16px 48px; }
+    h1 { font-size: 22px; margin: 0 0 4px; } h2 { font-size: 16px; margin: 0 0 12px; }
+    p.sub { color: var(--muted); margin: 0 0 20px; }
+    .card { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:16px; margin-bottom:16px; }
+    .row { display:flex; flex-wrap:wrap; gap:10px; align-items:flex-end; }
+    label { display:flex; flex-direction:column; font-size:13px; color:var(--muted); gap:4px; flex:1 1 140px; }
+    input, select { font:inherit; padding:8px 10px; border:1px solid var(--line); border-radius:6px;
+                    background:var(--bg); color:var(--text); min-width:0; }
+    button { font:inherit; padding:8px 16px; border:0; border-radius:6px; background:var(--accent); color:#fff; cursor:pointer; }
+    button:disabled { opacity:.6; cursor:default; }
+    table { width:100%; border-collapse:collapse; font-size:14px; }
+    th, td { text-align:left; padding:8px 6px; border-bottom:1px solid var(--line); }
+    th { color:var(--muted); font-weight:500; }
+    tbody tr { cursor:pointer; } tbody tr:hover { background:var(--bg); }
+    .badge { display:inline-block; padding:2px 8px; border-radius:99px; font-size:12px; font-weight:600; color:#fff; }
+    .SUCCEEDED { background:var(--ok); } .CONFIRMING, .WITHDRAWING { background:var(--info); }
+    .INSUFFICIENT_FUNDS, .CLIENT_NOT_FOUND, .WALLET_NOT_FOUND { background:var(--warn); } .FAILED { background:var(--bad); }
+    .other { background:var(--muted); }
+    #result { margin-top:12px; font-size:14px; white-space:pre-wrap; }
+    .muted { color:var(--muted); } .mono { font-family: ui-monospace, monospace; font-size:12px; }
+    .scroll { overflow-x:auto; }
+  </style>
+</head>
+<body>
+<main>
+  <h1>Crypto Payment Charge Service</h1>
+  <p class="sub">Demo UI. Uses only the public API <span class="mono">/api/v1</span>. Demo clients: alice, bob, carol, dave.</p>
+
+  <section class="card">
+    <h2>API key</h2>
+    <div class="row">
+      <label>X-API-Key <input id="apiKey" type="password" autocomplete="off" placeholder="demo-key"></label>
+      <button id="saveKey" type="button">Use key</button>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>Charge a client</h2>
+    <form id="chargeForm" class="row">
+      <label>Client ID <input name="clientId" value="alice" required maxlength="128"></label>
+      <label>Amount <input name="amount" value="0.001" required inputmode="decimal"></label>
+      <label>Currency <select name="currency"><option>BTC</option></select></label>
+      <label>Reference <input name="reference" placeholder="order-1001" maxlength="255"></label>
+      <button type="submit">Charge</button>
+    </form>
+    <div id="result" class="muted"></div>
+  </section>
+
+  <section class="card">
+    <h2>Latest payments <span class="muted" style="font-weight:400">(refreshes every 3 s)</span></h2>
+    <div class="scroll">
+      <table>
+        <thead><tr><th>Created</th><th>Client</th><th>Amount</th><th>Status</th><th>Message</th></tr></thead>
+        <tbody id="payments"><tr><td colspan="5" class="muted">Enter the API key to see payments.</td></tr></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="card" id="detailsCard" hidden>
+    <h2>Payment <span id="detailsId" class="mono"></span></h2>
+    <div class="scroll">
+      <table>
+        <thead><tr><th>Time</th><th>From</th><th>To</th><th>Reason</th></tr></thead>
+        <tbody id="history"></tbody>
+      </table>
+    </div>
+  </section>
+</main>
+
+<script>
+  const $ = (id) => document.getElementById(id);
+  let apiKey = '';
+  let selectedId = null;
+  try { apiKey = localStorage.getItem('cryptopay.apiKey') || ''; } catch (e) { /* storage blocked */ }
+  $('apiKey').value = apiKey;
+
+  function text(value) { return document.createTextNode(value == null ? '' : String(value)); }
+  function cell(content) { const td = document.createElement('td'); td.append(content); return td; }
+  function badge(status) {
+    const span = document.createElement('span');
+    const known = ['SUCCEEDED','CONFIRMING','WITHDRAWING','INSUFFICIENT_FUNDS','CLIENT_NOT_FOUND','WALLET_NOT_FOUND','FAILED'];
+    span.className = 'badge ' + (known.includes(status) ? status : 'other');
+    span.textContent = status;
+    return span;
+  }
+
+  async function api(path, options = {}) {
+    const response = await fetch('/api/v1' + path, {
+      ...options,
+      headers: { 'X-API-Key': apiKey, 'Content-Type': 'application/json', ...(options.headers || {}) }
+    });
+    const body = await response.json().catch(() => ({}));
+    return { status: response.status, body };
+  }
+
+  async function loadPayments() {
+    if (!apiKey) return;
+    const { status, body } = await api('/payments?limit=20');
+    const tbody = $('payments');
+    tbody.replaceChildren();
+    if (status !== 200) {
+      const tr = document.createElement('tr');
+      const td = cell(text(body.message || 'Error ' + status)); td.colSpan = 5; tr.append(td); tbody.append(tr);
+      return;
+    }
+    for (const p of body) {
+      const tr = document.createElement('tr');
+      tr.append(cell(text(new Date(p.createdAt).toLocaleTimeString())), cell(text(p.clientId)),
+                cell(text(p.amount + ' ' + p.currency)), cell(badge(p.status)), cell(text(p.message)));
+      tr.addEventListener('click', () => { selectedId = p.paymentId; showDetails(); });
+      tbody.append(tr);
+    }
+    if (selectedId) showDetails();
+  }
+
+  async function showDetails() {
+    const { status, body } = await api('/payments/' + encodeURIComponent(selectedId));
+    if (status !== 200) return;
+    $('detailsCard').hidden = false;
+    $('detailsId').textContent = body.paymentId + (body.txId ? '  tx ' + body.txId : '');
+    const tbody = $('history');
+    tbody.replaceChildren();
+    for (const h of body.history) {
+      const tr = document.createElement('tr');
+      tr.append(cell(text(new Date(h.at).toLocaleTimeString())), cell(text(h.from || '')), cell(badge(h.to)), cell(text(h.reason)));
+      tbody.append(tr);
+    }
+  }
+
+  $('saveKey').addEventListener('click', () => {
+    apiKey = $('apiKey').value.trim();
+    try { localStorage.setItem('cryptopay.apiKey', apiKey); } catch (e) { /* storage blocked */ }
+    loadPayments();
+  });
+
+  $('chargeForm').addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const form = new FormData(event.target);
+    const button = event.target.querySelector('button');
+    button.disabled = true;
+    try {
+      const { status, body } = await api('/payments', {
+        method: 'POST',
+        headers: { 'Idempotency-Key': crypto.randomUUID() }, // new key per click = new charge
+        body: JSON.stringify({
+          clientId: form.get('clientId'), amount: Number(form.get('amount')),
+          currency: form.get('currency'), reference: form.get('reference') || null
+        })
+      });
+      $('result').textContent = 'HTTP ' + status + ': ' + (body.status ? body.status + ' - ' : '') + (body.message || '');
+      if (body.paymentId) selectedId = body.paymentId;
+      loadPayments();
+    } finally {
+      button.disabled = false;
+    }
+  });
+
+  loadPayments();
+  setInterval(loadPayments, 3000);
+</script>
+</body>
+</html>
