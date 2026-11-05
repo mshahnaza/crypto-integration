@@ -11,3 +11,5 @@ callbacks:
   allow-private-network: true   # tests deliver callbacks to a local HTTP server
 resilience:
   retry-wait: 10ms
+rate-limit:
+  requests-per-minute: 100000

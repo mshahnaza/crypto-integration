@@ -20,6 +20,11 @@ import org.springframework.web.filter.OncePerRequestFilter;
 /**
  * Authenticates calling services by the {@code X-API-Key} header for everything under /api/.
  * Only the SHA-256 hash of the key is stored and compared.
+ *
+ * <p>Why there is no separate constant-time comparison: the presented key is hashed first and the hash is
+ * looked up by the database. Timing differences can at most reveal something about a SHA-256 hash, which
+ * an attacker cannot steer, so they do not help to guess the key (same approach as GitHub/Stripe tokens).
+ * API keys are random and long (see .env.example), so brute force is impractical and rate limited.
  */
 @Component
 @Order(Ordered.HIGHEST_PRECEDENCE + 10)

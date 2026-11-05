@@ -57,6 +57,9 @@ callbacks:
   relay-interval: 3s
   allow-private-network: ${CALLBACKS_ALLOW_PRIVATE_NETWORK:false}   # true only for local testing
 
+rate-limit:
+  requests-per-minute: ${RATE_LIMIT_PER_MINUTE:120}   # per merchant API key, per instance
+
 # Demo merchant and clients, so the service can be shown right after start.
 demo:
   enabled: ${DEMO_ENABLED:true}
