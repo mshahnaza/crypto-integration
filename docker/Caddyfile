@@ -1,0 +1,22 @@
+# Reverse proxy with automatic HTTPS (Let's Encrypt). DOMAIN comes from .env.
+# With DOMAIN=localhost Caddy uses its own local certificate (for testing on your computer).
+{$DOMAIN} {
+	encode gzip
+
+	# Only the health check is public; metrics and other actuator endpoints stay internal.
+	@actuatorInternal {
+		path /actuator/*
+		not path /actuator/health
+	}
+	respond @actuatorInternal 404
+
+	reverse_proxy app:8080
+
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		Referrer-Policy "no-referrer"
+		-Server
+	}
+}

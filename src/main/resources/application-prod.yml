@@ -5,12 +5,18 @@ spring:
     username: ${DB_USERNAME}
     password: ${DB_PASSWORD}
 
+server:
+  forward-headers-strategy: framework   # behind Caddy: use the original https scheme/host
+
 wallet:
   bitcoin:
     rpc-password: ${BITCOIN_RPC_PASSWORD}
 
 demo:
   api-key: ${DEMO_API_KEY}
+
+callbacks:
+  allow-private-network: false
 
 management:
   endpoint:

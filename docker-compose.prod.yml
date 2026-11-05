@@ -1,0 +1,108 @@
+# Production on a VPS: Caddy (HTTPS) -> app -> PostgreSQL + Bitcoin Core (regtest) + miner.
+# Only Caddy publishes ports (80, 443). All secrets must be set in .env (see .env.example);
+# compose refuses to start if one is missing.
+#
+#   cp .env.example .env   # then edit
+#   docker compose -f docker-compose.prod.yml up -d --build
+services:
+  caddy:
+    image: caddy:2.10.2-alpine
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      DOMAIN: ${DOMAIN:?set DOMAIN in .env}
+    volumes:
+      - ./docker/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    depends_on:
+      app:
+        condition: service_healthy
+
+  app:
+    build: .
+    restart: unless-stopped
+    expose:
+      - "8080"
+    environment:
+      SPRING_PROFILES_ACTIVE: prod
+      DB_URL: jdbc:postgresql://postgres:5432/cryptopay
+      DB_USERNAME: cryptopay
+      DB_PASSWORD: ${DB_PASSWORD:?set DB_PASSWORD in .env}
+      WALLET_PROVIDER: ${WALLET_PROVIDER:-bitcoin-regtest}
+      BITCOIN_RPC_URL: http://bitcoind:18443
+      BITCOIN_RPC_USER: ${BITCOIN_RPC_USER:?set BITCOIN_RPC_USER in .env}
+      BITCOIN_RPC_PASSWORD: ${BITCOIN_RPC_PASSWORD:?set BITCOIN_RPC_PASSWORD in .env}
+      DEMO_API_KEY: ${DEMO_API_KEY:?set DEMO_API_KEY in .env}
+      RATE_LIMIT_PER_MINUTE: ${RATE_LIMIT_PER_MINUTE:-120}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      bitcoind:
+        condition: service_healthy
+    logging: &logging
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: cryptopay
+      POSTGRES_USER: cryptopay
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?set DB_PASSWORD in .env}
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U cryptopay -d cryptopay"]
+      interval: 5s
+      retries: 20
+    logging: *logging
+
+  bitcoind:
+    image: bitcoin/bitcoin:29.0
+    restart: unless-stopped
+    command:
+      - -regtest
+      - -server
+      - -rpcbind=0.0.0.0
+      - -rpcallowip=0.0.0.0/0   # port is not published: only containers on this network can reach it
+      - -rpcuser=${BITCOIN_RPC_USER}
+      - -rpcpassword=${BITCOIN_RPC_PASSWORD}
+      - -fallbackfee=0.0002
+      - -printtoconsole
+    environment:
+      BITCOIN_RPC_USER: ${BITCOIN_RPC_USER:?set BITCOIN_RPC_USER in .env}
+      BITCOIN_RPC_PASSWORD: ${BITCOIN_RPC_PASSWORD:?set BITCOIN_RPC_PASSWORD in .env}
+    volumes:
+      - bitcoin-data:/home/bitcoin/.bitcoin
+    healthcheck:
+      test: ["CMD-SHELL", "bitcoin-cli -regtest -rpcuser=$$BITCOIN_RPC_USER -rpcpassword=$$BITCOIN_RPC_PASSWORD getblockchaininfo > /dev/null"]
+      interval: 5s
+      retries: 30
+    logging: *logging
+
+  regtest-miner:
+    image: bitcoin/bitcoin:29.0
+    restart: unless-stopped
+    entrypoint: ["sh", "/miner.sh"]
+    environment:
+      BITCOIN_RPC_USER: ${BITCOIN_RPC_USER}
+      BITCOIN_RPC_PASSWORD: ${BITCOIN_RPC_PASSWORD}
+      BLOCK_INTERVAL: ${BLOCK_INTERVAL:-10}
+    volumes:
+      - ./docker/regtest-miner.sh:/miner.sh:ro
+    depends_on:
+      bitcoind:
+        condition: service_healthy
+    logging: *logging
+
+volumes:
+  postgres-data:
+  bitcoin-data:
+  caddy-data:
+  caddy-config:
