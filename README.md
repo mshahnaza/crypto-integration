@@ -6,23 +6,30 @@ A service that lets any external system say "charge my client X amount Y". The s
 2. requests the client's data from the client-data service ("ABC"),
 3. checks that the wallet has enough money,
 4. transfers the money from the client's wallet to the merchant's wallet,
-5. records every step and answers "Charged successfully" (or a clear failure code).
+5. waits for the blockchain confirmation, records every step and answers "Charged successfully"
+   (or gives a clear failure code). If the merchant passed a `callbackUrl`, the service calls it when the
+   payment is finished.
 
-The wallet is **Bitcoin Core** (open source), running as a private local blockchain (`regtest`).
+Stack: Java 21, Spring Boot 3, PostgreSQL, Flyway, Resilience4j, Docker Compose, Caddy, Swagger UI.
 
-Stack: Java 21, Spring Boot 3, PostgreSQL, Flyway, Docker Compose, Swagger UI.
+## What is real and what is mock
 
-## Run
+| Part | Implementation | Switch |
+|---|---|---|
+| Crypto wallet | **Real**: Bitcoin Core 29 (open source) over JSON-RPC, in `regtest` mode (a private blockchain, the coins are worthless). **Mock**: wallets in PostgreSQL, used for development and tests | `WALLET_PROVIDER=bitcoin-regtest` / `mock` |
+| Client-data service "ABC" | **Mock** by default (alice, bob, carol: ACTIVE; dave: BLOCKED). An HTTP adapter for a real service exists | `ABC_PROVIDER=mock` / `http` + `ABC_BASE_URL` |
+| Merchant + clients | Demo data created on start | `DEMO_ENABLED` |
+
+## Run locally
 
 ```bash
 docker compose up -d --build
 ```
 
 - Swagger UI: http://localhost:8080/swagger-ui.html (press **Authorize**, key `demo-key`)
+- Demo UI: http://localhost:8080/ui (enter `demo-key`). It uses only the public REST API, so it shows how
+  more interfaces can be added on the same use cases.
 - Health: http://localhost:8080/actuator/health
-
-On the first start the `regtest-miner` container creates the demo wallets and funds them. After that it
-mines a block every 10 seconds, which confirms the payments.
 
 | clientId | situation | result |
 |---|---|---|
@@ -43,42 +50,93 @@ curl -i -X POST http://localhost:8080/api/v1/payments \
   -d '{"clientId":"alice","amount":0.01,"currency":"BTC","reference":"order-1001"}'
 # -> 202 CONFIRMING (money sent, waiting for a block)
 
-# a few seconds later: status and full history
+# status + full history (SUCCEEDED after the next block, about 10 s)
 curl -H "X-API-Key: demo-key" http://localhost:8080/api/v1/payments/<paymentId>
-# -> "status": "SUCCEEDED", "message": "Charged successfully"
+
+# latest payments
+curl -H "X-API-Key: demo-key" "http://localhost:8080/api/v1/payments?limit=10"
 ```
 
-If you send the same request again with the same `Idempotency-Key`, you get the same payment back. The
-money is not charged a second time.
+If you repeat a request with the same `Idempotency-Key`, you get the same payment back
+(`Idempotent-Replayed: true`) and nothing is charged again.
 
-## Tests
+## Tests and checks
 
 ```bash
-mvn verify
+mvn verify            # everything below; Docker must be running
+mvn spotless:apply    # fix formatting
 ```
 
-Docker must be running: the tests start PostgreSQL and a real Bitcoin Core node in containers.
+`mvn verify` runs:
+- the formatter check (Spotless);
+- compilation with warnings treated as errors;
+- unit, integration and API tests (Testcontainers starts PostgreSQL and a real Bitcoin Core node);
+- the architecture rules (ArchUnit);
+- SpotBugs with FindSecBugs;
+- the JaCoCo coverage check (at least 80% on domain and application).
 
-## Deploy to a VPS (e.g. DigitalOcean)
+The coverage report is in `target/site/jacoco/index.html`.
 
-1. Create a droplet with Ubuntu 24.04 (1 GB RAM is enough) and connect: `ssh root@<ip>`.
-2. Install Docker: `curl -fsSL https://get.docker.com | sh`.
-3. Get the code: `git clone <repo-url> app && cd app`.
-4. Set the secrets: `cp .env.example .env` and change all `change-me` values.
-5. Start: `docker compose up -d --build`.
-6. Open the firewall:
+## Deploy to a VPS (DigitalOcean)
+
+1. Create a Droplet: Ubuntu 24.04, **2 GB RAM** (Basic, about $12/month; the GitHub Student Pack gives
+   free credit). Add your SSH key.
+2. Connect and install Docker:
    ```bash
-   ufw allow OpenSSH && ufw allow 8080/tcp && ufw enable
+   ssh root@<ip>
+   curl -fsSL https://get.docker.com | sh
    ```
-7. Open `http://<ip>:8080/swagger-ui.html`.
+3. Firewall: allow only SSH, HTTP and HTTPS.
+   ```bash
+   ufw allow OpenSSH && ufw allow 80/tcp && ufw allow 443/tcp && ufw enable
+   ```
+4. Get the code and set the secrets:
+   ```bash
+   git clone <repo-url> app && cd app
+   cp .env.example .env && nano .env
+   ```
+   Replace every `change-me` with a value like the one `openssl rand -hex 24` prints. Set `DOMAIN` to
+   your domain. Without a domain, use `<ip-with-dashes>.sslip.io`, e.g. `203-0-113-10.sslip.io`.
+5. Start:
+   ```bash
+   docker compose -f docker-compose.prod.yml up -d --build
+   docker compose -f docker-compose.prod.yml ps   # all services "healthy"/"running"
+   ```
+6. Open `https://<DOMAIN>/swagger-ui.html` and `https://<DOMAIN>/ui`. Caddy gets the HTTPS certificate
+   by itself.
 
-Only port 8080 is published. PostgreSQL and Bitcoin Core can be reached only inside the Docker network.
+Only ports 80 and 443 (Caddy) are open. PostgreSQL, Bitcoin Core and the app can only be reached inside
+the Docker network, and `/actuator/*` is hidden from the internet except `/actuator/health`.
+
+**Backup of the database:**
+```bash
+docker compose -f docker-compose.prod.yml exec -T postgres pg_dump -U cryptopay cryptopay | gzip > backup-$(date +%F).sql.gz
+```
+
+**Update:** `git pull && docker compose -f docker-compose.prod.yml up -d --build`.
+
+## CI/CD (GitHub Actions)
+
+- `.github/workflows/ci.yml` runs on every push and pull request:
+  - `mvn verify`;
+  - gitleaks secret scan over the whole history;
+  - Trivy dependency scan;
+  - Docker image build and Trivy image scan.
+- `.github/workflows/deploy.yml` is an optional deploy that you start by hand (Actions → "Deploy to VPS
+  (manual)" → Run workflow). It connects over SSH, runs `git pull` and `docker compose up`, and waits until
+  the app is healthy. Add these repository secrets first:
+  - `VPS_HOST`;
+  - `VPS_USER`;
+  - `VPS_SSH_KEY` (private key);
+  - optionally `VPS_APP_DIR` (default `app`).
 
 ## Configuration
 
 | Variable | Default | Meaning |
 |---|---|---|
 | `WALLET_PROVIDER` | `bitcoin-regtest` (compose) / `mock` | which wallet adapter is used |
-| `DEMO_API_KEY` | `demo-key` | API key of the demo merchant |
+| `DEMO_API_KEY` | `demo-key` (dev only) | API key of the demo merchant |
 | `PAYMENT_REQUIRED_CONFIRMATIONS` | `1` | blocks needed for `SUCCEEDED` |
 | `ABC_PROVIDER` / `ABC_BASE_URL` | `mock` | client-data service: built-in mock or real HTTP service |
+| `RATE_LIMIT_PER_MINUTE` | `120` | requests per minute per API key (per instance) |
+| `CALLBACKS_ALLOW_PRIVATE_NETWORK` | `false` | allow callbacks to private addresses (local testing only) |
