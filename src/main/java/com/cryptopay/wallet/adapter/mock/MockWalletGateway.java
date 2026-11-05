@@ -2,6 +2,7 @@ package com.cryptopay.wallet.adapter.mock;
 
 import com.cryptopay.shared.domain.Currency;
 import com.cryptopay.shared.domain.Money;
+import com.cryptopay.wallet.adapter.resilience.WalletGatewayConfig;
 import com.cryptopay.wallet.port.TransactionStatus;
 import com.cryptopay.wallet.port.TransferRejectedException;
 import com.cryptopay.wallet.port.TransferRequest;
@@ -11,6 +12,7 @@ import java.sql.Timestamp;
 import java.time.Clock;
 import java.util.Optional;
 import java.util.UUID;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
 import org.springframework.context.event.EventListener;
@@ -24,6 +26,7 @@ import org.springframework.transaction.annotation.Transactional;
  * is a single conditional UPDATE ("... WHERE balance >= amount"), which the database executes atomically.
  */
 @Component
+@Qualifier(WalletGatewayConfig.WALLET_ADAPTER)
 @ConditionalOnProperty(name = "wallet.provider", havingValue = "mock", matchIfMissing = true)
 public class MockWalletGateway implements WalletGateway {
 

@@ -5,11 +5,13 @@ import com.cryptopay.client.domain.ClientData.ClientStatus;
 import com.cryptopay.client.domain.ClientId;
 import com.cryptopay.client.port.ClientDataProvider;
 import java.util.Optional;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
 
 /** Stand-in for the real "ABC" service: every client is ACTIVE except the ones listed in abc.blocked-clients. */
 @Component
+@Qualifier(ClientDataProviderConfig.CLIENT_DATA_ADAPTER)
 @ConditionalOnProperty(name = "abc.provider", havingValue = "mock", matchIfMissing = true)
 class MockClientDataProvider implements ClientDataProvider {
 

@@ -28,14 +28,22 @@ wallet:
     rpc-url: ${BITCOIN_RPC_URL:http://localhost:18443}
     rpc-user: ${BITCOIN_RPC_USER:cryptopay}
     rpc-password: ${BITCOIN_RPC_PASSWORD:}
-    timeout: 5s
+    timeout: 3s
 
 # External client-data service ("ABC").
 abc:
   provider: ${ABC_PROVIDER:mock}             # mock | http
   base-url: ${ABC_BASE_URL:http://localhost:9090}
-  timeout: 3s
+  timeout: 2s
   blocked-clients: [dave]                     # used by the mock only
+
+# Retry + circuit breaker for the wallet and ABC (transfers are never retried).
+resilience:
+  max-attempts: 3
+  retry-wait: 200ms
+  failure-rate-threshold: 50
+  sliding-window-size: 10
+  open-state-wait: 30s
 
 payment:
   required-confirmations: ${PAYMENT_REQUIRED_CONFIRMATIONS:1}

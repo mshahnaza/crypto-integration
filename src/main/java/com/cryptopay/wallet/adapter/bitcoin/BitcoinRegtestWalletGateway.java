@@ -4,6 +4,7 @@ import com.cryptopay.shared.domain.Currency;
 import com.cryptopay.shared.domain.CurrencyRegistry;
 import com.cryptopay.shared.domain.Money;
 import com.cryptopay.shared.port.ProviderUnavailableException;
+import com.cryptopay.wallet.adapter.resilience.WalletGatewayConfig;
 import com.cryptopay.wallet.port.TransactionStatus;
 import com.cryptopay.wallet.port.TransferRejectedException;
 import com.cryptopay.wallet.port.TransferRequest;
@@ -13,6 +14,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
@@ -26,6 +28,7 @@ import org.springframework.web.client.RestClient;
  * of the merchant wallet, with our payment id stored as the transaction comment.
  */
 @Component
+@Qualifier(WalletGatewayConfig.WALLET_ADAPTER)
 @ConditionalOnProperty(name = "wallet.provider", havingValue = "bitcoin-regtest")
 public class BitcoinRegtestWalletGateway implements WalletGateway {
 

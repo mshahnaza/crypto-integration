@@ -8,6 +8,7 @@ import com.cryptopay.shared.port.ProviderUnavailableException;
 import java.util.Optional;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.client.SimpleClientHttpRequestFactory;
@@ -20,6 +21,7 @@ import org.springframework.web.client.RestClientException;
  * {@code {"id": "...", "fullName": "...", "status": "ACTIVE|BLOCKED"}}; 404 means unknown client.
  */
 @Component
+@Qualifier(ClientDataProviderConfig.CLIENT_DATA_ADAPTER)
 @ConditionalOnProperty(name = "abc.provider", havingValue = "http")
 class HttpClientDataProvider implements ClientDataProvider {
 
