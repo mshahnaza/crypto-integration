@@ -35,7 +35,7 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 
-/** End-to-end through HTTP, real PostgreSQL, mock wallet and mock ABC (demo data from DemoDataSeeder). */
+/** End-to-end through HTTP, real PostgreSQL, mock wallet (demo data from DemoDataSeeder). */
 @AutoConfigureMockMvc
 class PaymentApiTest extends AbstractIntegrationTest {
 

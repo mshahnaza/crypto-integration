@@ -55,7 +55,7 @@ class ChargeClientServiceTest {
 
     private final InMemoryPayments payments = new InMemoryPayments();
     private final ClientRegistry clients = mock(ClientRegistry.class);
-    private final ClientDataProvider abc = mock(ClientDataProvider.class);
+    private final ClientDataProvider clientData = mock(ClientDataProvider.class);
     private final WalletGateway wallet = mock(WalletGateway.class);
     private final MutableClock clock = new MutableClock();
     private ChargeClientService service;
@@ -66,11 +66,11 @@ class ChargeClientServiceTest {
         confirmations = new PaymentConfirmationService(
                 payments, clients, wallet, new PaymentProperties(1, Duration.ofMinutes(2)), clock);
         service = new ChargeClientService(
-                payments, clients, abc, wallet, confirmations, CurrencyRegistry.defaults(), clock);
+                payments, clients, clientData, wallet, confirmations, CurrencyRegistry.defaults(), clock);
 
         when(clients.find(any(), eq(new ClientId("alice"))))
                 .thenReturn(Optional.of(new RegisteredClient(new ClientId("alice"), "alice-wallet")));
-        when(abc.getClientData(any()))
+        when(clientData.getClientData(any()))
                 .thenReturn(Optional.of(new ClientData(new ClientId("alice"), "Alice", ClientStatus.ACTIVE)));
         when(wallet.supports(CurrencyRegistry.BTC)).thenReturn(true);
         when(wallet.walletExists("alice-wallet")).thenReturn(true);
@@ -78,8 +78,8 @@ class ChargeClientServiceTest {
     }
 
     @Test
-    void abcTimeoutFailsSafelyWithoutTouchingTheWallet() {
-        when(abc.getClientData(any())).thenThrow(new ProviderUnavailableException("timeout"));
+    void clientDataTimeoutFailsSafelyWithoutTouchingTheWallet() {
+        when(clientData.getClientData(any())).thenThrow(new ProviderUnavailableException("timeout"));
 
         Payment payment = charge("0.1");
 

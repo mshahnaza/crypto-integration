@@ -17,20 +17,22 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.web.client.RestClient;
 
-/** The real HTTP adapter for "ABC" against a tiny local HTTP server that plays the external service. */
+/** The HTTP adapter for an external client-data service against a tiny local HTTP server that plays the external service. */
 class HttpClientDataProviderTest {
 
-    private HttpServer abc;
+    private HttpServer service;
     private HttpClientDataProvider provider;
 
     @BeforeEach
-    void startFakeAbc() throws IOException {
-        abc = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
-        abc.createContext("/clients/", exchange -> {
+    void startFakeService() throws IOException {
+        service = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        service.createContext("/clients/", exchange -> {
             String id = exchange.getRequestURI().getPath().substring("/clients/".length());
             int status;
             String body = "";
-            switch (id) {
+            boolean authorized = "s3cret".equals(exchange.getRequestHeaders().getFirst("X-Service-Key"));
+            switch (authorized ? id : "unauthorized") {
+                case "unauthorized" -> status = 401;
                 case "alice" -> {
                     status = 200;
                     body = "{\"id\":\"alice\",\"fullName\":\"Alice A\",\"status\":\"ACTIVE\"}";
@@ -54,15 +56,19 @@ class HttpClientDataProviderTest {
             }
             exchange.close();
         });
-        abc.start();
-        AbcProperties properties = new AbcProperties(
-                "http", "http://127.0.0.1:" + abc.getAddress().getPort(), Duration.ofMillis(500), List.of());
+        service.start();
+        ClientDataProperties properties = new ClientDataProperties(
+                "http",
+                "http://127.0.0.1:" + service.getAddress().getPort(),
+                "s3cret",
+                Duration.ofMillis(500),
+                List.of());
         provider = new HttpClientDataProvider(properties, RestClient.builder());
     }
 
     @AfterEach
     void stop() {
-        abc.stop(0);
+        service.stop(0);
     }
 
     @Test
@@ -90,7 +96,7 @@ class HttpClientDataProviderTest {
 
     @Test
     void serviceDownBecomesProviderUnavailable() {
-        abc.stop(0);
+        service.stop(0);
 
         assertThatThrownBy(() -> provider.getClientData(new ClientId("alice")))
                 .isInstanceOf(ProviderUnavailableException.class);

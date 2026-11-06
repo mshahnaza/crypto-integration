@@ -23,6 +23,8 @@ jobs:
       # PostgreSQL and Bitcoin Core), ArchUnit, SpotBugs + FindSecBugs, JaCoCo coverage gate.
       - name: mvn verify
         run: mvn -B verify
+      - name: client-data-service (the separate "ABC" service)
+        run: mvn -B -f client-data-service/pom.xml verify
       - name: Upload test and coverage reports
         if: always()
         uses: actions/upload-artifact@v7
@@ -57,12 +59,21 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
-      - name: Build image
-        run: docker build -t cryptopay:${{ github.sha }} .
+      - name: Build images
+        run: |
+          docker build -t cryptopay:${{ github.sha }} .
+          docker build -t client-data:${{ github.sha }} client-data-service
       - name: Trivy image scan
         uses: aquasecurity/trivy-action@v0.36.0
         with:
           image-ref: cryptopay:${{ github.sha }}
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: "1"
+      - name: Trivy image scan (client-data-service)
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          image-ref: client-data:${{ github.sha }}
           severity: HIGH,CRITICAL
           ignore-unfixed: true
           exit-code: "1"

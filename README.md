@@ -3,7 +3,8 @@
 A service that lets any external system say "charge my client X amount Y". The service:
 
 1. checks that the client exists and has a crypto wallet,
-2. requests the client's data from the client-data service ("ABC"),
+2. requests the client's data (name and status) from a separate client-data service (the "ABC" service
+   of the task),
 3. checks that the wallet has enough money,
 4. transfers the money from the client's wallet to the merchant's wallet,
 5. waits for the blockchain confirmation, records every step and answers "Charged successfully"
@@ -17,7 +18,7 @@ Stack: Java 21, Spring Boot 3, PostgreSQL, Flyway, Resilience4j, Docker Compose,
 | Part | Implementation | Switch |
 |---|---|---|
 | Crypto wallet | **Real**: Bitcoin Core 29 (open source) over JSON-RPC, in `regtest` mode (a private blockchain, the coins are worthless). **Mock**: wallets in PostgreSQL, used for development and tests | `WALLET_PROVIDER=bitcoin-regtest` / `mock` |
-| Client-data service "ABC" | **Mock** by default (alice, bob, carol: ACTIVE; dave: BLOCKED). An HTTP adapter for a real service exists | `ABC_PROVIDER=mock` / `http` + `ABC_BASE_URL` |
+| Client-data service ("ABC") | **Real separate service**: `client-data-service/`, its own app and container. The payment service calls it over HTTP (`GET /clients/{id}`, header `X-Service-Key`). Its demo data: alice, bob, carol ACTIVE; dave BLOCKED. An in-process **mock** is used only by automated tests | `CLIENT_DATA_PROVIDER=http` / `mock` |
 | Merchant + clients | Demo data created on start | `DEMO_ENABLED` |
 
 ## Run locally
@@ -36,7 +37,7 @@ docker compose up -d --build
 | `alice` | wallet with 1.5 BTC | `SUCCEEDED` |
 | `bob` | wallet with 0.0001 BTC | `INSUFFICIENT_FUNDS` |
 | `carol` | no wallet | `WALLET_NOT_FOUND` |
-| `dave` | blocked in ABC | `FAILED` / `CLIENT_REJECTED` |
+| `dave` | BLOCKED in the client-data service | `FAILED` / `CLIENT_REJECTED` |
 | anything else | unknown | `CLIENT_NOT_FOUND` |
 
 ## Example requests
@@ -77,6 +78,8 @@ mvn spotless:apply    # fix formatting
 
 The coverage report is in `target/site/jacoco/index.html`.
 
+The client-data service has its own tests: `mvn -f client-data-service/pom.xml verify`.
+
 ## Deploy to a VPS (DigitalOcean)
 
 1. Create a Droplet: Ubuntu 24.04, **2 GB RAM** (Basic, about $12/month; the GitHub Student Pack gives
@@ -105,7 +108,7 @@ The coverage report is in `target/site/jacoco/index.html`.
 6. Open `https://<DOMAIN>/swagger-ui.html` and `https://<DOMAIN>/ui`. Caddy gets the HTTPS certificate
    by itself.
 
-Only ports 80 and 443 (Caddy) are open. PostgreSQL, Bitcoin Core and the app can only be reached inside
+Only ports 80 and 443 (Caddy) are open. PostgreSQL, Bitcoin Core, the client-data service and the app can only be reached inside
 the Docker network, and `/actuator/*` is hidden from the internet except `/actuator/health`.
 
 **Backup of the database:**
@@ -137,6 +140,7 @@ docker compose -f docker-compose.prod.yml exec -T postgres pg_dump -U cryptopay 
 | `WALLET_PROVIDER` | `bitcoin-regtest` (compose) / `mock` | which wallet adapter is used |
 | `DEMO_API_KEY` | `demo-key` (dev only) | API key of the demo merchant |
 | `PAYMENT_REQUIRED_CONFIRMATIONS` | `1` | blocks needed for `SUCCEEDED` |
-| `ABC_PROVIDER` / `ABC_BASE_URL` | `mock` | client-data service: built-in mock or real HTTP service |
+| `CLIENT_DATA_PROVIDER` / `CLIENT_DATA_BASE_URL` | `http` / `http://client-data:8081` | client-data service: real HTTP service or test mock |
+| `CLIENT_DATA_API_KEY` | `client-data-dev-key` (dev only) | shared key between the two services |
 | `RATE_LIMIT_PER_MINUTE` | `120` | requests per minute per API key (per instance) |
 | `CALLBACKS_ALLOW_PRIVATE_NETWORK` | `false` | allow callbacks to private addresses (local testing only) |

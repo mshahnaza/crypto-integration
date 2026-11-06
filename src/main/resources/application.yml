@@ -30,14 +30,15 @@ wallet:
     rpc-password: ${BITCOIN_RPC_PASSWORD:}
     timeout: 3s
 
-# External client-data service ("ABC").
-abc:
-  provider: ${ABC_PROVIDER:mock}             # mock | http
-  base-url: ${ABC_BASE_URL:http://localhost:9090}
+# External client-data service ("ABC" in the task): name and status of the client (step 2 of the flow).
+client-data:
+  provider: ${CLIENT_DATA_PROVIDER:http}      # http (separate client-data-service) | mock (tests only)
+  base-url: ${CLIENT_DATA_BASE_URL:http://localhost:8081}
+  api-key: ${CLIENT_DATA_API_KEY:client-data-dev-key}
   timeout: 2s
-  blocked-clients: [dave]                     # used by the mock only
+  blocked-clients: [dave]                     # mock only
 
-# Retry + circuit breaker for the wallet and ABC (transfers are never retried).
+# Retry + circuit breaker for the wallet and the client-data service (transfers are never retried).
 resilience:
   max-attempts: 3
   retry-wait: 200ms

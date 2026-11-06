@@ -36,13 +36,13 @@ import org.springframework.stereotype.Service;
  * The charge scenario, step by step:
  * <ol>
  *   <li>does the client exist and have a wallet?</li>
- *   <li>request client data from the client-data service ("ABC")</li>
+ *   <li>request client data from the external client-data service ("ABC")</li>
  *   <li>is there enough money in the wallet?</li>
  *   <li>withdraw: transfer from the client wallet to the merchant wallet</li>
  *   <li>record the result and answer</li>
  * </ol>
  * Every step is saved before the next external call, so after a crash we always know where we stopped.
- * This class only orchestrates: rules live in {@link Payment}, I/O behind ports (wallet, ABC, DB).
+ * This class only orchestrates: rules live in {@link Payment}, I/O behind ports (wallet, client data, DB).
  */
 @Service
 public class ChargeClientService implements ChargeClientUseCase {

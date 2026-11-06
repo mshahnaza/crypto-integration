@@ -17,13 +17,13 @@ import org.springframework.http.MediaType;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 
-/** The client-data service ("ABC") is down: the API answers clearly and no money moves. */
+/** The external client-data service is down: the API answers clearly and no money moves. */
 @AutoConfigureMockMvc
 @TestPropertySource(
         properties = {
-            "abc.provider=http",
-            "abc.base-url=http://127.0.0.1:1",
-            "abc.timeout=300ms",
+            "client-data.provider=http",
+            "client-data.base-url=http://127.0.0.1:1",
+            "client-data.timeout=300ms",
             "resilience.retry-wait=10ms"
         })
 class ProviderDownApiTest extends AbstractIntegrationTest {
@@ -35,7 +35,7 @@ class ProviderDownApiTest extends AbstractIntegrationTest {
     MockWalletGateway mockWallet;
 
     @Test
-    void abcDownGivesProviderUnavailableAndChargesNothing() throws Exception {
+    void clientDataServiceDownGivesProviderUnavailableAndChargesNothing() throws Exception {
         BigDecimal before = mockWallet.getBalance("alice", CurrencyRegistry.BTC).amount();
 
         mvc.perform(post("/api/v1/payments")

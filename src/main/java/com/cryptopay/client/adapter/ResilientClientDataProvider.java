@@ -6,7 +6,7 @@ import com.cryptopay.client.port.ClientDataProvider;
 import com.cryptopay.shared.resilience.ResiliencePolicy;
 import java.util.Optional;
 
-/** Decorator: retry + circuit breaker around the client-data ("ABC") adapter. Reading is safe to retry. */
+/** Decorator: retry + circuit breaker around the client-data adapter. Reading is safe to retry. */
 class ResilientClientDataProvider implements ClientDataProvider {
 
     private final ClientDataProvider delegate;

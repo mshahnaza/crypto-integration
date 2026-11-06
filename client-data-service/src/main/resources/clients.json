@@ -1,0 +1,6 @@
+[
+  { "id": "alice", "fullName": "Alice Smith", "email": "alice@example.com", "status": "ACTIVE" },
+  { "id": "bob",   "fullName": "Bob Brown",   "email": "bob@example.com",   "status": "ACTIVE" },
+  { "id": "carol", "fullName": "Carol White", "email": "carol@example.com", "status": "ACTIVE" },
+  { "id": "dave",  "fullName": "Dave Black",  "email": "dave@example.com",  "status": "BLOCKED" }
+]

@@ -1,4 +1,5 @@
-# Whole system: the service + PostgreSQL + Bitcoin Core (regtest) + a miner that funds demo wallets.
+# Whole system: the service + the separate client-data service ("ABC") + PostgreSQL
+# + Bitcoin Core (regtest) + a miner that funds demo wallets.
 # Works without a .env file (local defaults); on a server put real secrets into .env (see .env.example).
 services:
   app:
@@ -16,11 +17,23 @@ services:
       BITCOIN_RPC_USER: ${BITCOIN_RPC_USER:-cryptopay}
       BITCOIN_RPC_PASSWORD: ${BITCOIN_RPC_PASSWORD:-regtest-password}
       DEMO_API_KEY: ${DEMO_API_KEY:-demo-key}
+      CLIENT_DATA_PROVIDER: http
+      CLIENT_DATA_BASE_URL: http://client-data:8081
+      CLIENT_DATA_API_KEY: ${CLIENT_DATA_API_KEY:-client-data-dev-key}
     depends_on:
+      client-data:
+        condition: service_healthy
       postgres:
         condition: service_healthy
       bitcoind:
         condition: service_healthy
+
+  # Separate client-data service ("ABC" in the task): answers who a client is and if they may pay.
+  client-data:
+    build: ./client-data-service
+    restart: unless-stopped
+    environment:
+      SERVICE_API_KEY: ${CLIENT_DATA_API_KEY:-client-data-dev-key}
 
   postgres:
     image: postgres:16-alpine

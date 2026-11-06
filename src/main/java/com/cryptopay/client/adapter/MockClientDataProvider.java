@@ -9,15 +9,15 @@ import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
 
-/** Stand-in for the real "ABC" service: every client is ACTIVE except the ones listed in abc.blocked-clients. */
+/** In-process stand-in for the client-data service, used by automated tests: every client is ACTIVE except client-data.blocked-clients. */
 @Component
 @Qualifier(ClientDataProviderConfig.CLIENT_DATA_ADAPTER)
-@ConditionalOnProperty(name = "abc.provider", havingValue = "mock", matchIfMissing = true)
+@ConditionalOnProperty(name = "client-data.provider", havingValue = "mock")
 class MockClientDataProvider implements ClientDataProvider {
 
-    private final AbcProperties properties;
+    private final ClientDataProperties properties;
 
-    MockClientDataProvider(AbcProperties properties) {
+    MockClientDataProvider(ClientDataProperties properties) {
         this.properties = properties;
     }
 

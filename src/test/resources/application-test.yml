@@ -1,6 +1,6 @@
 wallet:
   provider: mock
-abc:
+client-data:
   provider: mock
 demo:
   enabled: true

@@ -1,4 +1,5 @@
-# Production on a VPS: Caddy (HTTPS) -> app -> PostgreSQL + Bitcoin Core (regtest) + miner.
+# Production on a VPS: Caddy (HTTPS) -> app -> client-data service ("ABC") + PostgreSQL
+# + Bitcoin Core (regtest) + miner.
 # Only Caddy publishes ports (80, 443). All secrets must be set in .env (see .env.example);
 # compose refuses to start if one is missing.
 #
@@ -37,7 +38,12 @@ services:
       BITCOIN_RPC_PASSWORD: ${BITCOIN_RPC_PASSWORD:?set BITCOIN_RPC_PASSWORD in .env}
       DEMO_API_KEY: ${DEMO_API_KEY:?set DEMO_API_KEY in .env}
       RATE_LIMIT_PER_MINUTE: ${RATE_LIMIT_PER_MINUTE:-120}
+      CLIENT_DATA_PROVIDER: http
+      CLIENT_DATA_BASE_URL: http://client-data:8081
+      CLIENT_DATA_API_KEY: ${CLIENT_DATA_API_KEY:?set CLIENT_DATA_API_KEY in .env}
     depends_on:
+      client-data:
+        condition: service_healthy
       postgres:
         condition: service_healthy
       bitcoind:
@@ -47,6 +53,16 @@ services:
       options:
         max-size: "10m"
         max-file: "3"
+
+  # Separate client-data service ("ABC" in the task); reachable only inside the Docker network.
+  client-data:
+    build: ./client-data-service
+    restart: unless-stopped
+    expose:
+      - "8081"
+    environment:
+      SERVICE_API_KEY: ${CLIENT_DATA_API_KEY:?set CLIENT_DATA_API_KEY in .env}
+    logging: *logging
 
   postgres:
     image: postgres:16-alpine

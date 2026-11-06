@@ -5,7 +5,7 @@ import com.cryptopay.client.domain.ClientId;
 import java.util.Optional;
 
 /**
- * External client-data service ("ABC").
+ * External client-data service (the "ABC" service of the task): who the client is and whether they may pay.
  *
  * @throws com.cryptopay.shared.port.ProviderUnavailableException if the service does not answer
  */

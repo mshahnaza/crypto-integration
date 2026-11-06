@@ -8,7 +8,7 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Primary;
 
-/** The client-data provider that use cases receive = the adapter chosen by {@code abc.provider} + decorator. */
+/** The client-data provider that use cases receive = the adapter chosen by {@code client-data.provider} + decorator. */
 @Configuration
 class ClientDataProviderConfig {
 

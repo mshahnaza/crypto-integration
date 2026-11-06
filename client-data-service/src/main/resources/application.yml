@@ -1,0 +1,15 @@
+server:
+  port: 8081
+spring:
+  application:
+    name: client-data-service
+service:
+  api-key: ${SERVICE_API_KEY:client-data-dev-key}
+clients:
+  # on a server another file can be mounted, e.g. CLIENTS_FILE=file:/data/clients.json
+  file: ${CLIENTS_FILE:classpath:clients.json}
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health

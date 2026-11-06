@@ -2,7 +2,7 @@ package com.cryptopay.client.domain;
 
 import java.util.Objects;
 
-/** Client data returned by the external client-data service ("ABC"). */
+/** Client data returned by the external client-data service. */
 public record ClientData(ClientId id, String fullName, ClientStatus status) {
 
     public enum ClientStatus {
