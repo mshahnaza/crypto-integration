@@ -3,7 +3,11 @@
   Only false positives are excluded here, each with a reason.
 -->
 <FindBugsFilter>
-    <!-- Spring beans and records keep references to injected collaborators / immutable lists by design. -->
+    <!-- Generated code (MapStruct mappers). -->
+    <Match>
+        <Class name="~.*MapperImpl"/>
+    </Match>
+    <!-- Spring beans, JPA entities (Lombok getters/setters) and records keep references to injected collaborators / immutable lists by design. -->
     <Match>
         <Bug pattern="EI_EXPOSE_REP,EI_EXPOSE_REP2"/>
     </Match>
@@ -13,7 +17,7 @@
     </Match>
     <!-- The header value is only echoed after matching [A-Za-z0-9-]{1,64}, so no header injection is possible. -->
     <Match>
-        <Class name="com.cryptopay.shared.web.CorrelationIdFilter"/>
+        <Class name="com.cryptopay.interceptor.CorrelationIdFilter"/>
         <Bug pattern="HRS_REQUEST_PARAMETER_TO_HTTP_HEADER"/>
     </Match>
 </FindBugsFilter>

@@ -107,13 +107,14 @@
       ...options,
       headers: { 'X-API-Key': apiKey, 'Content-Type': 'application/json', ...(options.headers || {}) }
     });
+    // Every answer is a BaseResponse: { success, message, result, time }
     const body = await response.json().catch(() => ({}));
     return { status: response.status, body };
   }
 
   async function loadPayments() {
     if (!apiKey) return;
-    const { status, body } = await api('/payments?limit=20');
+    const { status, body } = await api('/payments/filter', { method: 'POST', body: JSON.stringify({ page: 1, size: 20 }) });
     const tbody = $('payments');
     tbody.replaceChildren();
     if (status !== 200) {
@@ -121,11 +122,11 @@
       const td = cell(text(body.message || 'Error ' + status)); td.colSpan = 5; tr.append(td); tbody.append(tr);
       return;
     }
-    for (const p of body) {
+    for (const p of body.result.content) {
       const tr = document.createElement('tr');
       tr.append(cell(text(new Date(p.createdAt).toLocaleTimeString())), cell(text(p.clientId)),
-                cell(text(p.amount + ' ' + p.currency)), cell(badge(p.status)), cell(text(p.message)));
-      tr.addEventListener('click', () => { selectedId = p.paymentId; showDetails(); });
+                cell(text(p.amount + ' ' + p.currency)), cell(badge(p.status)), cell(text(p.statusMessage)));
+      tr.addEventListener('click', () => { selectedId = p.id; showDetails(); });
       tbody.append(tr);
     }
     if (selectedId) showDetails();
@@ -134,13 +135,14 @@
   async function showDetails() {
     const { status, body } = await api('/payments/' + encodeURIComponent(selectedId));
     if (status !== 200) return;
+    const p = body.result;
     $('detailsCard').hidden = false;
-    $('detailsId').textContent = body.paymentId + (body.txId ? '  tx ' + body.txId : '');
+    $('detailsId').textContent = '#' + p.id + (p.txId ? '  tx ' + p.txId : '');
     const tbody = $('history');
     tbody.replaceChildren();
-    for (const h of body.history) {
+    for (const h of p.history) {
       const tr = document.createElement('tr');
-      tr.append(cell(text(new Date(h.at).toLocaleTimeString())), cell(text(h.from || '')), cell(badge(h.to)), cell(text(h.reason)));
+      tr.append(cell(text(new Date(h.changedAt).toLocaleTimeString())), cell(text(h.fromStatus || '')), cell(badge(h.toStatus)), cell(text(h.reason)));
       tbody.append(tr);
     }
   }
@@ -165,8 +167,9 @@
           currency: form.get('currency'), reference: form.get('reference') || null
         })
       });
-      $('result').textContent = 'HTTP ' + status + ': ' + (body.status ? body.status + ' - ' : '') + (body.message || '');
-      if (body.paymentId) selectedId = body.paymentId;
+      const p = body.result || {};
+      $('result').textContent = 'HTTP ' + status + ': ' + (p.status ? p.status + ' - ' + p.statusMessage : (body.message || '') + (p.detail ? ' (' + p.detail + ')' : ''));
+      if (p.id) selectedId = p.id;
       loadPayments();
     } finally {
       button.disabled = false;

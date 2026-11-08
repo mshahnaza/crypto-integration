@@ -11,7 +11,12 @@ A service that lets any external system say "charge my client X amount Y". The s
    (or gives a clear failure code). If the merchant passed a `callbackUrl`, the service calls it when the
    payment is finished.
 
-Stack: Java 21, Spring Boot 3, PostgreSQL, Flyway, Resilience4j, Docker Compose, Caddy, Swagger UI.
+Stack: Java 21, Spring Boot 3, Spring Data JPA, Lombok, MapStruct, PostgreSQL, Flyway, Resilience4j,
+Docker Compose, Caddy, Swagger UI.
+
+Code layout (layered): `controller` -> `service` (interfaces) / `service/impl` -> `db/repository`, and
+`provider` for external systems (wallet, client-data service, callbacks), each behind an interface.
+Other packages: `dto`, `mapper`, `db/entity`, `db/enums`, `exception`, `config`, `security`, `scheduler`.
 
 ## What is real and what is mock
 
@@ -42,20 +47,19 @@ docker compose up -d --build
 
 ## Example requests
 
+Every answer has the same envelope: `{"success": true|false, "message": "...", "result": {...}, "time": "..."}`.
+On success `message` is a human text; on failure it is a stable code (e.g. `INSUFFICIENT_FUNDS`).
+
 ```bash
 # charge alice 0.01 BTC
-curl -i -X POST http://localhost:8080/api/v1/payments \
-  -H "X-API-Key: demo-key" \
-  -H "Idempotency-Key: order-1001" \
-  -H "Content-Type: application/json" \
-  -d '{"clientId":"alice","amount":0.01,"currency":"BTC","reference":"order-1001"}'
-# -> 202 CONFIRMING (money sent, waiting for a block)
+curl -i -X POST http://localhost:8080/api/v1/payments   -H "X-API-Key: demo-key"   -H "Idempotency-Key: order-1001"   -H "Content-Type: application/json"   -d '{"clientId":"alice","amount":0.01,"currency":"BTC","reference":"order-1001"}'
+# -> 202, result.status = CONFIRMING (money sent, waiting for a block)
 
-# status + full history (SUCCEEDED after the next block, about 10 s)
-curl -H "X-API-Key: demo-key" http://localhost:8080/api/v1/payments/<paymentId>
+# one payment with its full status history (SUCCEEDED after the next block, about 10 s)
+curl -H "X-API-Key: demo-key" http://localhost:8080/api/v1/payments/<id>
 
-# latest payments
-curl -H "X-API-Key: demo-key" "http://localhost:8080/api/v1/payments?limit=10"
+# search payments (newest first, paged)
+curl -X POST http://localhost:8080/api/v1/payments/filter   -H "X-API-Key: demo-key" -H "Content-Type: application/json"   -d '{"clientId":"alice","statuses":["SUCCEEDED"],"page":1,"size":20}'
 ```
 
 If you repeat a request with the same `Idempotency-Key`, you get the same payment back
@@ -72,9 +76,9 @@ mvn spotless:apply    # fix formatting
 - the formatter check (Spotless);
 - compilation with warnings treated as errors;
 - unit, integration and API tests (Testcontainers starts PostgreSQL and a real Bitcoin Core node);
-- the architecture rules (ArchUnit);
+- the architecture rules (ArchUnit: controller -> service -> repository/provider, no field injection);
 - SpotBugs with FindSecBugs;
-- the JaCoCo coverage check (at least 80% on domain and application).
+- the JaCoCo coverage check (at least 80% on the service layer).
 
 The coverage report is in `target/site/jacoco/index.html`.
 
@@ -117,6 +121,9 @@ docker compose -f docker-compose.prod.yml exec -T postgres pg_dump -U cryptopay 
 ```
 
 **Update:** `git pull && docker compose -f docker-compose.prod.yml up -d --build`.
+
+If an older version (before the layered rewrite) was already started on this machine, its database schema
+is different: remove the old data once with `docker compose down -v` before starting.
 
 ## CI/CD (GitHub Actions)
 

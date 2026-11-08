@@ -10,6 +10,16 @@ spring:
   flyway:
     enabled: true
     locations: classpath:db/migration
+  jpa:
+    open-in-view: false            # no lazy loading in controllers: services load what they need
+    hibernate:
+      ddl-auto: validate           # the schema comes only from Flyway migrations
+  jackson:
+    generator:
+      write-bigdecimal-as-plain: true
+
+api:
+  base-path: /api/v1
 
 server:
   port: ${SERVER_PORT:8080}
