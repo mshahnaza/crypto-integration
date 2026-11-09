@@ -174,7 +174,10 @@ public class PaymentServiceImpl implements PaymentService {
             txId = walletProvider.transfer(new TransferCommand(
                     clientWallet, merchantWallet, p.getAmount(), p.getCurrency(), String.valueOf(p.getId())));
         } catch (TransferRejectedException e) {
-            progress.fail(FailureCode.TRANSFER_REJECTED, e.getMessage());
+            // Balance covered the amount, but not amount + network fee: tell the merchant it is about money.
+            progress.fail(
+                    e.isNotEnoughFunds() ? FailureCode.INSUFFICIENT_FUNDS : FailureCode.TRANSFER_REJECTED,
+                    e.getMessage());
             return;
         } catch (ProviderUnavailableException e) {
             // We do not know if the money moved. Never guess and never retry blindly (risk of double charge):

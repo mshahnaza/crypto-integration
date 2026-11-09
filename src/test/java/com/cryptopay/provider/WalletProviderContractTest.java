@@ -70,7 +70,9 @@ public abstract class WalletProviderContractTest {
         String to = createWallet(BigDecimal.ZERO);
 
         assertThatThrownBy(() -> provider().transfer(transfer(from, to, "5", "ref")))
-                .isInstanceOf(TransferRejectedException.class);
+                .isInstanceOfSatisfying(
+                        TransferRejectedException.class,
+                        e -> assertThat(e.isNotEnoughFunds()).isTrue());
         assertThat(provider().getBalance(from, Currency.BTC)).isEqualByComparingTo("0.1");
     }
 

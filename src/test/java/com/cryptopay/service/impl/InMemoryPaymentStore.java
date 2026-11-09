@@ -61,6 +61,11 @@ final class InMemoryPaymentStore {
                         .filter(p -> p.getStatus() == inv.getArgument(0)
                                 && !p.getUpdatedAt().isAfter((Instant) inv.getArgument(1)))
                         .toList());
+        when(payments.findByStatusInAndUpdatedAtLessThanEqualAndDeletedFalse(any(), any(), any()))
+                .thenAnswer(inv -> byId.values().stream()
+                        .filter(p -> ((java.util.Collection<?>) inv.getArgument(0)).contains(p.getStatus())
+                                && !p.getUpdatedAt().isAfter((Instant) inv.getArgument(1)))
+                        .toList());
         when(history.save(any())).thenAnswer(inv -> {
             historyRows.add(inv.getArgument(0));
             return inv.getArgument(0);

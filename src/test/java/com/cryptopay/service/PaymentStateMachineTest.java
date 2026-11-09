@@ -34,11 +34,11 @@ import org.junit.jupiter.params.provider.MethodSource;
 class PaymentStateMachineTest {
 
     private static final Map<PaymentStatus, Set<PaymentStatus>> EXPECTED = Map.of(
-            CREATED, EnumSet.of(CLIENT_CHECKING),
+            CREATED, EnumSet.of(CLIENT_CHECKING, FAILED),
             CLIENT_CHECKING, EnumSet.of(CLIENT_NOT_FOUND, WALLET_NOT_FOUND, CLIENT_DATA_REQUESTED, FAILED),
             CLIENT_DATA_REQUESTED, EnumSet.of(BALANCE_CHECKING, FAILED),
             BALANCE_CHECKING, EnumSet.of(INSUFFICIENT_FUNDS, WITHDRAWING, FAILED),
-            WITHDRAWING, EnumSet.of(CONFIRMING, FAILED),
+            WITHDRAWING, EnumSet.of(CONFIRMING, INSUFFICIENT_FUNDS, FAILED),
             CONFIRMING, EnumSet.of(SUCCEEDED, FAILED));
 
     private final PaymentStateMachine machine = new PaymentStateMachine();

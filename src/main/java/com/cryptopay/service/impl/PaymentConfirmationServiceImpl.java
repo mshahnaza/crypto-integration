@@ -14,8 +14,10 @@ import com.cryptopay.service.PaymentConfirmationService;
 import com.cryptopay.service.PaymentStatusService;
 import java.time.Clock;
 import java.time.Instant;
+import java.util.EnumSet;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.function.BiConsumer;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -40,6 +42,12 @@ import org.springframework.stereotype.Service;
 public class PaymentConfirmationServiceImpl implements PaymentConfirmationService {
 
     private static final int BATCH_SIZE = 50;
+    /** Steps before the transfer: if a payment stays here too long, the app stopped; no money was moved. */
+    static final Set<PaymentStatus> BEFORE_TRANSFER = EnumSet.of(
+            PaymentStatus.CREATED,
+            PaymentStatus.CLIENT_CHECKING,
+            PaymentStatus.CLIENT_DATA_REQUESTED,
+            PaymentStatus.BALANCE_CHECKING);
 
     private final PaymentRepository paymentRepository;
     private final PaymentStatusService statusService;
@@ -53,6 +61,24 @@ public class PaymentConfirmationServiceImpl implements PaymentConfirmationServic
         Instant now = clock.instant();
         forEach(dueIn(PaymentStatus.CONFIRMING, now), this::checkConfirmations);
         forEach(dueIn(PaymentStatus.WITHDRAWING, now.minus(properties.stuckAfter())), this::recoverStuckTransfer);
+        closeInterrupted(now.minus(properties.stuckAfter()));
+    }
+
+    /**
+     * A payment still in a step before the transfer after the timeout was interrupted (e.g. the app restarted).
+     * The money was never sent, so it is safe to end it as FAILED.
+     */
+    private void closeInterrupted(Instant updatedBefore) {
+        List<Payment> interrupted = paymentRepository.findByStatusInAndUpdatedAtLessThanEqualAndDeletedFalse(
+                BEFORE_TRANSFER, updatedBefore, PageRequest.of(0, BATCH_SIZE, Sort.by("updatedAt")));
+        for (Payment payment : interrupted) {
+            try {
+                statusService.fail(
+                        payment, FailureCode.PROCESSING_INTERRUPTED, "still " + payment.getStatus() + " after timeout");
+            } catch (OptimisticLockingFailureException e) {
+                log.debug("Payment {} was handled by another instance", payment.getId());
+            }
+        }
     }
 
     @Override

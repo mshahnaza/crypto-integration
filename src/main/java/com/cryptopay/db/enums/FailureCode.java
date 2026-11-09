@@ -11,7 +11,8 @@ public enum FailureCode {
     INSUFFICIENT_FUNDS(PaymentStatus.INSUFFICIENT_FUNDS, "Not enough funds in the client's wallet"),
     PROVIDER_UNAVAILABLE(PaymentStatus.FAILED, "External service unavailable, nothing was charged"),
     TRANSFER_REJECTED(PaymentStatus.FAILED, "Wallet rejected the transfer, nothing was charged"),
-    TRANSACTION_DROPPED(PaymentStatus.FAILED, "Transaction was dropped by the network");
+    TRANSACTION_DROPPED(PaymentStatus.FAILED, "Transaction was dropped by the network"),
+    PROCESSING_INTERRUPTED(PaymentStatus.FAILED, "Processing was interrupted before the transfer, nothing was charged");
 
     private final PaymentStatus resultingStatus;
     private final String description;

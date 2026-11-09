@@ -86,10 +86,10 @@ public class BitcoinWalletProvider implements WalletProvider {
                             Map.of("address", address, "amount", command.amount(), "comment", command.reference()))
                     .asText();
         } catch (BitcoinRpcException e) {
-            throw new TransferRejectedException(
-                    e.code() == BitcoinRpcException.INSUFFICIENT_FUNDS
-                            ? "not enough funds for the amount plus the network fee"
-                            : "wallet node refused the transfer");
+            if (e.code() == BitcoinRpcException.INSUFFICIENT_FUNDS) {
+                throw new TransferRejectedException("not enough funds for the amount plus the network fee", true);
+            }
+            throw new TransferRejectedException("wallet node refused the transfer");
         }
     }
 

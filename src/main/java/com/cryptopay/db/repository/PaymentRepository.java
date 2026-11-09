@@ -3,6 +3,7 @@ package com.cryptopay.db.repository;
 import com.cryptopay.db.entity.Payment;
 import com.cryptopay.db.enums.PaymentStatus;
 import java.time.Instant;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.data.domain.Pageable;
@@ -21,4 +22,8 @@ public interface PaymentRepository extends JpaRepository<Payment, Long>, JpaSpec
     /** Used by the background job: payments in a status for longer than until {@code before}. */
     List<Payment> findByStatusAndUpdatedAtLessThanEqualAndDeletedFalse(
             PaymentStatus status, Instant before, Pageable pageable);
+
+    /** Same for several statuses at once (payments interrupted before the transfer). */
+    List<Payment> findByStatusInAndUpdatedAtLessThanEqualAndDeletedFalse(
+            Collection<PaymentStatus> statuses, Instant before, Pageable pageable);
 }

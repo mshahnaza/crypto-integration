@@ -191,6 +191,38 @@ class PaymentServiceImplTest {
     }
 
     @Test
+    void balanceThatDoesNotCoverTheNetworkFeeEndsAsInsufficientFunds() {
+        when(wallet.getBalance(eq("alice-wallet"), any())).thenReturn(new BigDecimal("0.1"));
+        when(wallet.transfer(any()))
+                .thenThrow(new TransferRejectedException("not enough funds for the amount plus the network fee", true));
+
+        PaymentResponse payment = charge("0.1").payment(); // balance = amount, but the fee comes on top
+
+        assertThat(payment.getStatus()).isEqualTo(PaymentStatus.INSUFFICIENT_FUNDS);
+        assertThat(payment.getFailureCode()).isEqualTo(FailureCode.INSUFFICIENT_FUNDS);
+        assertThat(payment.getHistory().getLast().getReason()).contains("network fee");
+    }
+
+    @Test
+    void paymentInterruptedBeforeTheTransferIsClosedAfterTheTimeout() {
+        // The app "crashed" while asking the client-data service: the payment stays CLIENT_DATA_REQUESTED.
+        when(clientData.getClientData(any())).thenThrow(new IllegalStateException("app stopped"));
+        assertThatThrownBy(() -> charge("0.1")).isInstanceOf(IllegalStateException.class);
+        Long id = store.byId(1L).getId();
+        assertThat(store.byId(id).getStatus()).isEqualTo(PaymentStatus.CLIENT_DATA_REQUESTED);
+
+        clock.advance(Duration.ofSeconds(30));
+        confirmations.processPendingPayments();
+        assertThat(store.byId(id).getStatus()).isEqualTo(PaymentStatus.CLIENT_DATA_REQUESTED); // too early
+
+        clock.advance(Duration.ofMinutes(3));
+        confirmations.processPendingPayments();
+        assertThat(store.byId(id).getStatus()).isEqualTo(PaymentStatus.FAILED);
+        assertThat(store.byId(id).getFailureCode()).isEqualTo(FailureCode.PROCESSING_INTERRUPTED);
+        verify(wallet, never()).transfer(any());
+    }
+
+    @Test
     void lostTransferAnswerIsNeverGuessedAndIsRecoveredLater() {
         when(wallet.transfer(any())).thenThrow(new ProviderUnavailableException("read timeout"));
 

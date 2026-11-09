@@ -50,13 +50,15 @@ public class PaymentStateMachine {
 
     private static Map<PaymentStatus, Set<PaymentStatus>> standardTransitions() {
         Map<PaymentStatus, Set<PaymentStatus>> t = new EnumMap<>(PaymentStatus.class);
-        t.put(CREATED, EnumSet.of(CLIENT_CHECKING));
+        // FAILED from the early steps also covers PROCESSING_INTERRUPTED: the app stopped before the transfer.
+        t.put(CREATED, EnumSet.of(CLIENT_CHECKING, FAILED));
         t.put(CLIENT_CHECKING, EnumSet.of(CLIENT_NOT_FOUND, WALLET_NOT_FOUND, CLIENT_DATA_REQUESTED, FAILED));
         t.put(CLIENT_DATA_REQUESTED, EnumSet.of(BALANCE_CHECKING, FAILED));
         t.put(BALANCE_CHECKING, EnumSet.of(INSUFFICIENT_FUNDS, WITHDRAWING, FAILED));
         // WITHDRAWING has no "timeout" exit on purpose: an unknown transfer result is resolved
         // by the recovery job asking the wallet, never by guessing.
-        t.put(WITHDRAWING, EnumSet.of(CONFIRMING, FAILED));
+        // INSUFFICIENT_FUNDS here = the balance covered the amount but not amount + network fee.
+        t.put(WITHDRAWING, EnumSet.of(CONFIRMING, INSUFFICIENT_FUNDS, FAILED));
         t.put(CONFIRMING, EnumSet.of(SUCCEEDED, FAILED));
         // Future: t.put(SUCCEEDED, EnumSet.of(REFUND_REQUESTED)); ...
         return t;

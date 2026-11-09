@@ -68,7 +68,7 @@ public class MockWalletProvider implements WalletProvider {
     @Transactional
     public String transfer(TransferCommand command) {
         if (walletRepository.debit(command.fromWallet(), command.currency(), command.amount()) == 0) {
-            throw new TransferRejectedException("insufficient funds in wallet " + command.fromWallet());
+            throw new TransferRejectedException("insufficient funds in wallet " + command.fromWallet(), true);
         }
         if (walletRepository.credit(command.toWallet(), command.currency(), command.amount()) == 0) {
             // RuntimeException -> the debit above is rolled back
