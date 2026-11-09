@@ -91,6 +91,7 @@ public class PaymentStatusServiceImpl implements PaymentStatusService {
         payment.setStatus(target);
         Payment saved = paymentRepository.saveAndFlush(payment); // fails if someone changed it meanwhile
         historyRepository.save(history(saved, from, target, reason));
+        log.info("Payment {}: {} -> {} ({})", saved.getId(), from, target, reason);
         if (stateMachine.isTerminal(target)) {
             outboxRepository.save(completedEvent(saved));
         }
