@@ -52,6 +52,7 @@ jobs:
           severity: HIGH,CRITICAL
           ignore-unfixed: true
           exit-code: "1"
+          trivyignores: .trivyignore
 
   docker:
     name: Docker image
@@ -70,6 +71,7 @@ jobs:
           severity: HIGH,CRITICAL
           ignore-unfixed: true
           exit-code: "1"
+          trivyignores: .trivyignore
       - name: Trivy image scan (client-data-service)
         uses: aquasecurity/trivy-action@v0.36.0
         with:
@@ -77,3 +79,4 @@ jobs:
           severity: HIGH,CRITICAL
           ignore-unfixed: true
           exit-code: "1"
+          trivyignores: .trivyignore

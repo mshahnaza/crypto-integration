@@ -20,6 +20,9 @@
     <properties>
         <java.version>21</java.version>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+        <!-- override Spring Boot managed versions: older ones have HIGH/CRITICAL CVEs (Trivy image scan) -->
+        <jackson-bom.version>2.21.8</jackson-bom.version>
+        <tomcat.version>10.1.61</tomcat.version>
     </properties>
 
     <dependencies>
