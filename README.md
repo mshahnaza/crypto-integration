@@ -58,6 +58,9 @@ curl -i -X POST http://localhost:8080/api/v1/payments   -H "X-API-Key: demo-key"
 # one payment with its full status history (SUCCEEDED after the next block, about 10 s)
 curl -H "X-API-Key: demo-key" http://localhost:8080/api/v1/payments/<id>
 
+# wallet balance of a client
+curl -H "X-API-Key: demo-key" http://localhost:8080/api/v1/clients/alice/balance
+
 # search payments (newest first, paged)
 curl -X POST http://localhost:8080/api/v1/payments/filter   -H "X-API-Key: demo-key" -H "Content-Type: application/json"   -d '{"clientId":"alice","statuses":["SUCCEEDED"],"page":1,"size":20}'
 ```

@@ -5,6 +5,7 @@ import com.cryptopay.dto.common.BaseResponse;
 import com.cryptopay.dto.common.ErrorDetails;
 import com.cryptopay.exception.ApiException;
 import com.cryptopay.exception.BadRequestException;
+import com.cryptopay.exception.ProviderUnavailableException;
 import com.cryptopay.interceptor.CorrelationIdFilter;
 import java.util.stream.Collectors;
 import lombok.extern.slf4j.Slf4j;
@@ -35,6 +36,16 @@ public class GlobalExceptionHandler {
     public ResponseEntity<BaseResponse<ErrorDetails>> handle(ApiException e) {
         log.warn("API error [{}] {}: {}", e.getStatus().value(), e.getCode(), e.getMessage());
         return error(e.getStatus(), e.getCode(), e.getMessage());
+    }
+
+    /** Reading a balance has no payment to store the failure in, so the caller gets it directly. */
+    @ExceptionHandler(ProviderUnavailableException.class)
+    public ResponseEntity<BaseResponse<ErrorDetails>> handle(ProviderUnavailableException e) {
+        log.warn("Provider unavailable: {}", e.getMessage());
+        return error(
+                HttpStatus.SERVICE_UNAVAILABLE,
+                "PROVIDER_UNAVAILABLE",
+                "External service unavailable, try again later");
     }
 
     @ExceptionHandler(MissingRequestHeaderException.class)
