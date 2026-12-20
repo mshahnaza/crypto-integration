@@ -1,0 +1,401 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Pocket - crypto wallet</title>
+  <style>
+    :root { --page:#dfe7e5; --app:#f7f9f8; --card:#fff; --ink:#12302f; --muted:#5d7371; --line:#dce5e3;
+            --deep:#0d3b3e; --deep-soft:#a9c8c5; --accent:#f2a93b; --accent-ink:#3a2500;
+            --ok:#17784a; --ok-soft:#dff3e8; --bad:#b3362f; --bad-soft:#fbe6e4; --wait:#8a5a00; --wait-soft:#fdf0d8; }
+    * { box-sizing:border-box; }
+    [hidden] { display:none !important; }
+    body { margin:0; min-height:100vh; display:flex; justify-content:center; align-items:center; background:var(--page);
+           color:var(--ink); font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; }
+    .phone { width:100%; max-width:410px; height:100vh; max-height:820px; overflow-y:auto; scrollbar-width:none; background:var(--app); border-radius:28px;
+             box-shadow:0 24px 60px rgba(13,59,62,.22); }
+    @media (max-width:480px) { .phone { max-width:none; max-height:none; border-radius:0; box-shadow:none; } }
+    section { padding:22px 20px 28px; }
+    h1 { font-size:26px; line-height:1.2; margin:0 0 6px; } h2 { font-size:17px; margin:26px 0 8px; }
+    p { margin:0; } .muted { color:var(--muted); } .small { font-size:13.5px; }
+    button, input { font:inherit; color:inherit; }
+    button { cursor:pointer; border:0; background:none; }
+    button:focus-visible, input:focus-visible { outline:3px solid var(--accent); outline-offset:2px; }
+    .main { width:100%; padding:14px; border-radius:14px; background:var(--accent); color:var(--accent-ink); font-weight:700; }
+    .main:disabled { opacity:.45; cursor:default; }
+    .second { width:100%; padding:13px; margin-top:10px; border-radius:14px; border:1px solid var(--line); background:var(--card); font-weight:600; }
+    .link { padding:6px 0; color:var(--muted); font-size:14.5px; }
+    .field { display:block; margin:18px 0; font-size:14px; color:var(--muted); }
+    .field input { display:block; width:100%; margin-top:6px; padding:13px 14px; border:1px solid var(--line); border-radius:12px;
+                   background:var(--card); color:var(--ink); font-size:16px; }
+    .field input.big { font-size:30px; font-weight:700; }
+    .error { margin:0 0 14px; padding:11px 14px; border-radius:12px; background:var(--bad-soft); color:var(--bad); font-size:14.5px; }
+
+    .brand { display:flex; align-items:center; gap:10px; margin:18px 0 34px; font-weight:800; font-size:19px; }
+    .brand::before { content:""; width:30px; height:22px; border-radius:7px; background:linear-gradient(var(--accent),var(--accent)) right 5px center/7px 7px no-repeat, var(--deep); }
+    .user { display:flex; align-items:center; gap:14px; width:100%; padding:12px; margin-bottom:8px; border:1px solid var(--line);
+            border-radius:14px; background:var(--card); text-align:left; font-weight:600; }
+    .user:hover { border-color:var(--deep); }
+    .avatar { flex:none; display:grid; place-items:center; width:40px; height:40px; border-radius:50%; background:var(--deep); color:#fff; font-weight:700; }
+
+    .top { margin:0; padding:20px 20px 26px; background:var(--deep); color:#fff; border-radius:0 0 26px 26px; }
+    .bar { display:flex; justify-content:space-between; align-items:center; margin-bottom:26px; font-weight:600; }
+    .top .link, .top .small { color:var(--deep-soft); }
+    .balance { margin:2px 0 24px; font-size:38px; font-weight:750; letter-spacing:-.02em; font-variant-numeric:tabular-nums; }
+    .balance small { font-size:18px; font-weight:600; color:var(--deep-soft); }
+
+    .op { display:flex; justify-content:space-between; gap:12px; width:100%; padding:13px 2px; border-bottom:1px solid var(--line); text-align:left; }
+    .op b { display:block; overflow-wrap:anywhere; } .op > span:last-child { text-align:right; white-space:nowrap; }
+    .tag { display:inline-block; padding:1px 8px; border-radius:99px; font-size:12.5px; font-weight:600; }
+    .ok { background:var(--ok-soft); color:var(--ok); } .bad { background:var(--bad-soft); color:var(--bad); } .wait { background:var(--wait-soft); color:var(--wait); }
+
+    dl { margin:20px 0; padding:4px 16px; border:1px solid var(--line); border-radius:14px; background:var(--card); }
+    dl div { display:flex; justify-content:space-between; gap:16px; padding:12px 0; }
+    dl div + div { border-top:1px solid var(--line); } dt { color:var(--muted); } dd { margin:0; font-weight:600; text-align:right; overflow-wrap:anywhere; }
+
+    .steps { list-style:none; margin:24px 0; padding:0; }
+    .steps li { position:relative; padding:0 0 18px 34px; color:var(--muted); }
+    .steps li::before { content:""; position:absolute; left:0; top:3px; width:18px; height:18px; border-radius:50%; background:var(--line); }
+    .steps li::after { content:""; position:absolute; left:8px; top:23px; bottom:-1px; width:2px; background:var(--line); }
+    .steps li:last-child::after { display:none; }
+    .steps li[data-state=done], .steps li[data-state=now], .steps li[data-state=failed] { color:var(--ink); font-weight:600; }
+    .steps li[data-state=done]::before { background:var(--ok); }
+    .steps li[data-state=failed]::before { background:var(--bad); }
+    .steps li[data-state=now]::before { background:var(--accent); animation:pulse 1.2s infinite; }
+    @keyframes pulse { 50% { opacity:.35; } }
+    @media (prefers-reduced-motion:reduce) { .steps li::before { animation:none !important; } }
+  </style>
+</head>
+<body>
+<main class="phone">
+  <section data-testid="screen-login" id="login">
+    <div class="brand">Pocket</div>
+    <h1>Whose wallet?</h1>
+    <p class="muted">Demo sign-in without a password.</p>
+    <label class="field">Store key
+      <input id="apiKey" data-testid="api-key" type="password" autocomplete="off" placeholder="demo-key">
+    </label>
+    <p class="error" id="loginError" data-testid="login-error" role="alert" hidden></p>
+    <div id="users"></div>
+  </section>
+
+  <div data-testid="screen-home" id="home" hidden>
+    <section class="top">
+      <div class="bar"><span id="userName" data-testid="user-name"></span>
+        <button class="link" id="logout" data-testid="logout" type="button">Switch user</button></div>
+      <p class="small">Balance</p>
+      <p class="balance" id="balance" data-testid="balance"></p>
+      <button class="main" id="openPay" data-testid="open-pay" type="button">Pay</button>
+    </section>
+    <section>
+      <p class="error" id="homeError" data-testid="home-error" role="alert" hidden></p>
+      <h2 style="margin-top:0">History</h2>
+      <div id="operations" data-testid="operations"></div>
+    </section>
+  </div>
+
+  <section data-testid="screen-pay" id="pay" hidden>
+    <button class="link" id="payBack" type="button">Back</button>
+    <h1>Pay Demo Shop</h1>
+    <form id="payForm" novalidate>
+      <label class="field">Amount, BTC
+        <input class="big" id="amount" data-testid="amount" inputmode="decimal" autocomplete="off" placeholder="0.001">
+      </label>
+      <label class="field">Order number
+        <input id="reference" data-testid="reference" maxlength="255" autocomplete="off" placeholder="order-1001">
+      </label>
+      <p class="error" id="payError" data-testid="pay-error" role="alert" hidden></p>
+      <button class="main" data-testid="continue" type="submit">Continue</button>
+    </form>
+  </section>
+
+  <section data-testid="screen-confirm" id="confirm" hidden>
+    <button class="link" id="confirmBack" type="button">Back</button>
+    <h1>Check the payment</h1>
+    <dl>
+      <div><dt>To</dt><dd>Demo Shop</dd></div>
+      <div><dt>Amount</dt><dd id="confirmAmount" data-testid="confirm-amount"></dd></div>
+      <div><dt>Order</dt><dd id="confirmReference"></dd></div>
+      <div><dt>Network fee</dt><dd>added by the network</dd></div>
+    </dl>
+    <p class="error" id="confirmError" data-testid="confirm-error" role="alert" hidden></p>
+    <button class="main" id="send" data-testid="send" type="button">Pay now</button>
+  </section>
+
+  <section data-testid="screen-status" id="status" hidden>
+    <h1 id="statusTitle" data-testid="status-title"></h1>
+    <p class="muted" id="statusText" data-testid="status-text"></p>
+    <ol class="steps" id="steps" data-testid="steps"></ol>
+    <dl>
+      <div><dt>Amount</dt><dd id="statusAmount"></dd></div>
+      <div><dt>Order</dt><dd id="statusReference"></dd></div>
+      <div id="txRow"><dt>Transaction</dt><dd class="small" id="txId" data-testid="tx-id"></dd></div>
+    </dl>
+    <button class="second" id="toHome" data-testid="to-home" type="button">Back to wallet</button>
+  </section>
+</main>
+
+<script>
+  const USERS = ['alice', 'bob', 'carol', 'dave'];
+  const SCREENS = ['login', 'home', 'pay', 'confirm', 'status'];
+  const FINAL = ['SUCCEEDED', 'FAILED', 'CLIENT_NOT_FOUND', 'WALLET_NOT_FOUND', 'INSUFFICIENT_FUNDS'];
+  const STEPS = [
+    ['CREATED', 'Payment created'],
+    ['CLIENT_CHECKING', 'Checking the wallet'],
+    ['CLIENT_DATA_REQUESTED', 'Checking the account'],
+    ['BALANCE_CHECKING', 'Checking the balance'],
+    ['WITHDRAWING', 'Sending the money'],
+    ['CONFIRMING', 'Waiting for the blockchain'],
+    ['SUCCEEDED', 'Paid'],
+  ];
+  const ERRORS = {
+    INSUFFICIENT_FUNDS: ['Not enough money', 'The balance does not cover the amount and the network fee. Nothing was charged.'],
+    WALLET_NOT_FOUND: ['No wallet', 'This account has no crypto wallet. Nothing was charged.'],
+    CLIENT_NOT_FOUND: ['Account not found', 'The store does not know this account. Nothing was charged.'],
+    CLIENT_REJECTED: ['Account is blocked', 'Payments from this account are not allowed. Nothing was charged.'],
+    PROVIDER_UNAVAILABLE: ['Service is unavailable', 'Nothing was charged. Try again in a few minutes.'],
+    TRANSFER_REJECTED: ['Payment was rejected', 'The wallet refused the transfer. Nothing was charged.'],
+    PROCESSING_INTERRUPTED: ['Payment was interrupted', 'It stopped before the transfer. Nothing was charged.'],
+    TRANSACTION_DROPPED: ['Payment was not confirmed', 'The network dropped the transaction.'],
+  };
+
+  const $ = (id) => document.getElementById(id);
+  const el = (tag, cls, text) => {
+    const node = document.createElement(tag);
+    if (cls) node.className = cls;
+    if (text != null) node.textContent = text;
+    return node;
+  };
+
+  let user = sessionStorage.getItem('wallet.user');
+  let apiKey = sessionStorage.getItem('wallet.apiKey') || '';
+  let draft = null;
+  let timer = null;
+
+  async function call(path, options = {}) {
+    const response = await fetch('/api/v1' + path, {
+      ...options,
+      headers: { 'Content-Type': 'application/json', 'X-API-Key': apiKey, ...options.headers },
+    });
+    return { status: response.status, json: await response.json() };
+  }
+
+  function show(screen) {
+    clearInterval(timer);
+    for (const id of SCREENS) $(id).hidden = id !== screen;
+  }
+
+  function setError(id, text) {
+    $(id).textContent = text || '';
+    $(id).hidden = !text;
+  }
+
+  // "1.50000000" -> "1.5", without converting money to a floating point number
+  function trimZeros(amount) {
+    return amount.includes('.') ? amount.replace(/0+$/, '').replace(/\.$/, '') : amount;
+  }
+
+  function problem(res) {
+    if (res.status === 401) return 'Wrong store key.';
+    if (res.status === 429) return 'Too many requests. Wait a minute.';
+    const known = ERRORS[res.json.message];
+    return known ? known[0] + '.' : 'Something went wrong. Try again.';
+  }
+
+  for (const name of USERS) {
+    const button = el('button', 'user');
+    button.type = 'button';
+    button.dataset.testid = 'user-' + name;
+    button.append(el('span', 'avatar', name[0].toUpperCase()), el('span', null, name));
+    button.onclick = () => login(name);
+    $('users').append(button);
+  }
+
+  async function login(name) {
+    apiKey = $('apiKey').value.trim();
+    if (!apiKey) { setError('loginError', 'Enter the store key.'); return; }
+    try {
+      const res = await call('/clients/' + name + '/balance');
+      if (res.status === 401) { setError('loginError', problem(res)); return; }
+    } catch (e) {
+      setError('loginError', 'No connection. Try again.');
+      return;
+    }
+    user = name;
+    sessionStorage.setItem('wallet.user', user);
+    sessionStorage.setItem('wallet.apiKey', apiKey);
+    openHome();
+  }
+
+  $('logout').onclick = () => {
+    sessionStorage.clear();
+    user = null;
+    setError('loginError');
+    $('apiKey').value = '';
+    show('login');
+  };
+
+  function openHome() {
+    show('home');
+    $('userName').textContent = user;
+    $('balance').textContent = '...';
+    $('openPay').disabled = true;
+    $('operations').replaceChildren();
+    refreshHome();
+    timer = setInterval(refreshHome, 5000);
+  }
+
+  async function refreshHome() {
+    const owner = user;
+    try {
+      const [balance, payments] = await Promise.all([
+        call('/clients/' + owner + '/balance'),
+        call('/payments/filter', { method: 'POST', body: JSON.stringify({ clientId: owner, page: 1, size: 20 }) }),
+      ]);
+      if (owner !== user) return;
+      showBalance(balance);
+      if (payments.status === 200) showOperations(payments.json.result.content);
+    } catch (e) {
+      setError('homeError', 'No connection. The data may be old.');
+    }
+  }
+
+  function showBalance(res) {
+    const noWallet = res.json.message === 'WALLET_NOT_FOUND';
+    $('openPay').disabled = res.status !== 200;
+    if (res.status === 200) {
+      $('balance').replaceChildren(trimZeros(res.json.result.balance) + ' ', el('small', null, 'BTC'));
+    } else {
+      $('balance').textContent = noWallet ? 'No wallet' : 'Unknown';
+    }
+    if (noWallet) setError('homeError', 'This account has no crypto wallet, so it cannot pay.');
+    else setError('homeError', res.status === 200 ? '' : problem(res));
+  }
+
+  function tagFor(status) {
+    if (status === 'SUCCEEDED') return el('span', 'tag ok', 'Paid');
+    return FINAL.includes(status) ? el('span', 'tag bad', 'Not paid') : el('span', 'tag wait', 'In progress');
+  }
+
+  function showOperations(payments) {
+    const list = $('operations');
+    list.replaceChildren();
+    if (!payments.length) list.append(el('p', 'muted', 'No payments yet.'));
+    for (const p of payments) {
+      const row = el('button', 'op');
+      row.type = 'button';
+      row.dataset.testid = 'operation';
+      row.dataset.reference = p.reference || '';
+      const left = el('span');
+      left.append(el('b', null, p.reference || 'Demo Shop'), el('span', 'muted small', new Date(p.createdAt).toLocaleString('en-GB')));
+      const right = el('span');
+      right.append(el('b', null, trimZeros(p.amount) + ' ' + p.currency), tagFor(p.status));
+      row.append(left, right);
+      row.onclick = () => openStatus(p.id);
+      list.append(row);
+    }
+  }
+
+  $('openPay').onclick = () => {
+    $('payForm').reset();
+    setError('payError');
+    show('pay');
+    $('amount').focus();
+  };
+  $('payBack').onclick = openHome;
+  $('toHome').onclick = openHome;
+  $('confirmBack').onclick = () => show('pay');
+
+  $('payForm').addEventListener('submit', (event) => {
+    event.preventDefault();
+    const amount = $('amount').value.trim().replace(',', '.');
+    if (!/^\d+(\.\d{1,8})?$/.test(amount) || !/[1-9]/.test(amount)) {
+      setError('payError', 'Enter an amount greater than zero, up to 8 decimals.');
+      return;
+    }
+    setError('payError');
+    setError('confirmError');
+    // One key per confirmation screen: a double click or a retry after a lost answer never pays twice.
+    draft = { key: crypto.randomUUID(), amount, reference: $('reference').value.trim() };
+    $('confirmAmount').textContent = amount + ' BTC';
+    $('confirmReference').textContent = draft.reference || '-';
+    $('send').disabled = false;
+    show('confirm');
+  });
+
+  $('send').onclick = async () => {
+    $('send').disabled = true;
+    setError('confirmError');
+    try {
+      const res = await call('/payments', {
+        method: 'POST',
+        headers: { 'Idempotency-Key': draft.key },
+        body: JSON.stringify({ clientId: user, amount: draft.amount, currency: 'BTC', reference: draft.reference || null }),
+      });
+      const payment = res.json.result;
+      if (payment && payment.id) { openStatus(payment.id, payment); return; }
+      setError('confirmError', problem(res));
+    } catch (e) {
+      setError('confirmError', 'No answer from the server. Press "Pay now" again: you will not be charged twice.');
+    }
+    $('send').disabled = false;
+  };
+
+  function openStatus(id, payment) {
+    show('status');
+    $('steps').replaceChildren();
+    $('statusTitle').textContent = 'Loading...';
+    $('statusText').textContent = '';
+    const refresh = async () => {
+      const current = timer;
+      try {
+        const res = await call('/payments/' + id);
+        if (current === timer && res.status === 200) renderStatus(res.json.result);
+      } catch (e) {
+        $('statusText').textContent = 'No connection. Still trying.';
+      }
+    };
+    timer = setInterval(refresh, 2000);
+    if (payment) renderStatus(payment); else refresh();
+  }
+
+  function renderStatus(p) {
+    const final = FINAL.includes(p.status);
+    const failed = final && p.status !== 'SUCCEEDED';
+    if (final) clearInterval(timer);
+
+    const [title, text] = failed ? ERRORS[p.failureCode] || ['Payment failed', p.statusMessage]
+      : final ? ['Paid', 'Demo Shop received the money.']
+      : ['Payment in progress', 'The money is on its way. This usually takes less than a minute.'];
+    $('status').dataset.payment = p.status;
+    $('statusTitle').textContent = title;
+    $('statusText').textContent = text;
+    $('statusAmount').textContent = trimZeros(p.amount) + ' ' + p.currency;
+    $('statusReference').textContent = p.reference || '-';
+    $('txId').textContent = p.txId || '';
+    $('txRow').hidden = !p.txId;
+
+    const names = new Map(STEPS);
+    const list = $('steps');
+    list.replaceChildren();
+    const add = (status, name, state) => {
+      const item = el('li', null, name);
+      item.dataset.testid = 'step';
+      item.dataset.status = status;
+      item.dataset.state = state;
+      list.append(item);
+    };
+    for (const { toStatus } of p.history) {
+      const last = toStatus === p.status;
+      add(toStatus, names.get(toStatus) || title, last && failed ? 'failed' : last && !final ? 'now' : 'done');
+    }
+    if (!final) {
+      const reached = p.history.map((h) => h.toStatus);
+      for (const [status, name] of STEPS) if (!reached.includes(status)) add(status, name, 'pending');
+    }
+  }
+
+  if (user && apiKey) openHome();
+</script>
+</body>
+</html>

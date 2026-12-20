@@ -4,7 +4,7 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.web.servlet.config.annotation.ViewControllerRegistry;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 
-/** The demo UI lives in static/ui and uses only the public REST API; /ui opens it. */
+/** Static pages that use only the public REST API: /ui is the demo console, /wallet is the client wallet. */
 @Configuration
 public class WebUiConfig implements WebMvcConfigurer {
 
@@ -12,5 +12,7 @@ public class WebUiConfig implements WebMvcConfigurer {
     public void addViewControllers(ViewControllerRegistry registry) {
         registry.addRedirectViewController("/ui", "/ui/index.html");
         registry.addRedirectViewController("/ui/", "/ui/index.html");
+        registry.addRedirectViewController("/wallet", "/wallet/index.html");
+        registry.addRedirectViewController("/wallet/", "/wallet/index.html");
     }
 }

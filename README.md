@@ -33,6 +33,9 @@ docker compose up -d --build
 ```
 
 - Swagger UI: http://localhost:8080/swagger-ui.html (press **Authorize**, key `demo-key`)
+- Wallet: http://localhost:8080/wallet (enter `demo-key` and choose a client). What a client sees: balance, payment,
+  live status and history. The sign-in is for the demo only: it has no password and the store key is typed in the
+  browser.
 - Demo UI: http://localhost:8080/ui (enter `demo-key`). It uses only the public REST API, so it shows how
   more interfaces can be added on the same use cases.
 - Health: http://localhost:8080/actuator/health
