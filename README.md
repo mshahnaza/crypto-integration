@@ -90,6 +90,25 @@ The coverage report is in `target/site/jacoco/index.html`.
 
 The client-data service has its own tests: `mvn -f client-data-service/pom.xml verify`.
 
+### Browser tests (Selenium)
+
+`e2e-tests/` opens Chrome, uses the wallet and the demo UI like a person and checks the order of the payment steps.
+Start the system with `docker compose up -d --build` first. Chrome must be installed; Selenium finds the driver.
+
+```bash
+mvn -f e2e-tests/pom.xml test
+```
+
+| Option | Meaning |
+|---|---|
+| `-DbaseUrl=http://localhost:8088` | address of the running system (default port 8080) |
+| `-DapiKey=...` | store key (default `demo-key`) |
+| `-Dslow=1000` | pause after every action, in milliseconds, to show the tests to people |
+| `-Dheadless=true` | no visible browser window |
+| `-Dtest=WalletFlowTest#successfulPayment` | run one test |
+
+If a test fails, its screenshot is in `e2e-tests/target/screenshots`.
+
 ## Deploy to a VPS (DigitalOcean)
 
 1. Create a Droplet: Ubuntu 24.04, **2 GB RAM** (Basic, about $12/month; the GitHub Student Pack gives
