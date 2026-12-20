@@ -156,18 +156,18 @@
 
   /* ---------- scenarios ---------- */
   const SCENARIOS = [
-    { c:'g', t:'Success — alice', s:'0.001 BTC → 202, then SUCCEEDED', run: () => charge({ clientId:'alice', amount:0.001 }) },
-    { c:'r', t:'Not enough money — bob', s:'0.5 BTC, has 0.0001 → 422', run: () => charge({ clientId:'bob', amount:0.5 }) },
-    { c:'r', t:'No wallet — carol', s:'→ 422 WALLET_NOT_FOUND', run: () => charge({ clientId:'carol', amount:0.001 }) },
-    { c:'r', t:'Blocked in ABC — dave', s:'→ 422 CLIENT_REJECTED', run: () => charge({ clientId:'dave', amount:0.001 }) },
-    { c:'r', t:'Unknown client', s:'nobody → 422 CLIENT_NOT_FOUND', run: () => charge({ clientId:'nobody', amount:0.001 }) },
-    { c:'y', t:'Repeat last request', s:'same key, same body → same payment, no new charge', run: repeatLast },
-    { c:'y', t:'Same key, other amount', s:'→ 409 DUPLICATE_REQUEST', run: conflictLast },
-    { c:'y', t:'Without API key', s:'→ 401 UNAUTHORIZED', run: () => charge({ clientId:'alice', amount:0.001 }, { noAuth:true }) },
-    { c:'y', t:'Invalid amount', s:'-1 → 400 VALIDATION_ERROR', run: () => charge({ clientId:'alice', amount:-1 }) },
+    { id:'success', c:'g', t:'Success — alice', s:'0.001 BTC → 202, then SUCCEEDED', run: () => charge({ clientId:'alice', amount:0.001 }) },
+    { id:'insufficient-funds', c:'r', t:'Not enough money — bob', s:'0.5 BTC, has 0.0001 → 422', run: () => charge({ clientId:'bob', amount:0.5 }) },
+    { id:'no-wallet', c:'r', t:'No wallet — carol', s:'→ 422 WALLET_NOT_FOUND', run: () => charge({ clientId:'carol', amount:0.001 }) },
+    { id:'blocked', c:'r', t:'Blocked in ABC — dave', s:'→ 422 CLIENT_REJECTED', run: () => charge({ clientId:'dave', amount:0.001 }) },
+    { id:'unknown-client', c:'r', t:'Unknown client', s:'nobody → 422 CLIENT_NOT_FOUND', run: () => charge({ clientId:'nobody', amount:0.001 }) },
+    { id:'repeat', c:'y', t:'Repeat last request', s:'same key, same body → same payment, no new charge', run: repeatLast },
+    { id:'conflict', c:'y', t:'Same key, other amount', s:'→ 409 DUPLICATE_REQUEST', run: conflictLast },
+    { id:'no-key', c:'y', t:'Without API key', s:'→ 401 UNAUTHORIZED', run: () => charge({ clientId:'alice', amount:0.001 }, { noAuth:true }) },
+    { id:'invalid-amount', c:'y', t:'Invalid amount', s:'-1 → 400 VALIDATION_ERROR', run: () => charge({ clientId:'alice', amount:-1 }) },
   ];
   for (const sc of SCENARIOS) {
-    const b = el('button', sc.c); b.type = 'button';
+    const b = el('button', sc.c); b.type = 'button'; b.dataset.testid = 'scenario-' + sc.id;
     b.append(el('b', null, sc.t), el('small', null, sc.s));
     b.onclick = () => { if (!apiKey && !sc.t.startsWith('Without')) { alert('Enter the API key first (demo: demo-key).'); return; } sc.run(); };
     $('scenarios').append(b);
@@ -215,17 +215,18 @@
     const box = $('result'); box.className = ''; box.replaceChildren();
     const head = el('div');
     const cls = res.status < 300 ? 'b-ok' : (res.status === 409 || res.status === 400 || res.status === 401 ? 'b-warn' : 'b-bad');
-    const code = el('span', 'http', res.status); code.style.color = 'var(--' + (cls === 'b-ok' ? 'ok' : cls === 'b-warn' ? 'warn' : 'bad') + ')';
+    const code = el('span', 'http', res.status); code.dataset.testid = 'http-status'; code.style.color = 'var(--' + (cls === 'b-ok' ? 'ok' : cls === 'b-warn' ? 'warn' : 'bad') + ')';
     head.append(code, el('span', 'badge ' + cls, res.json.success ? 'success: true' : 'success: false'));
     box.append(head);
 
     const kv = el('div', 'kv');
-    const add = (k, v) => { kv.append(el('div', null, k), el('div', 'mono', v)); };
+    const add = (k, v) => { const value = el('div', 'mono', v); value.dataset.field = k; kv.append(el('div', null, k), value); };
     add('Request', res.method + ' /api/v1' + res.path);
     add('X-API-Key', res.noAuth ? '(not sent)' : '•••••• (set)');
     if (res.idemKey) add('Idempotency-Key', res.idemKey);
     if (res.body) add('Body', JSON.stringify(res.body));
     add('message', res.json.message || '');
+    if (res.json.result && res.json.result.id) add('Payment', '#' + res.json.result.id);
     const replayed = res.headers.get('Idempotent-Replayed'); if (replayed) add('Idempotent-Replayed', replayed);
     const corr = res.headers.get('X-Correlation-Id'); if (corr) add('X-Correlation-Id', corr);
     box.append(kv);
@@ -265,6 +266,7 @@
       if (failed && !reached.has(status)) continue;
       const h = reached.get(status);
       const li = el('li', h ? (status === p.status && !FINAL.includes(status) ? 'now' : 'done') : 'pending');
+      li.dataset.status = status; li.dataset.reached = Boolean(h);
       li.append(el('div', 'dot', h ? '✓' : ''));
       const body = el('div');
       body.append(el('div', 'tl-title', title + '  ·  ' + status));
@@ -273,7 +275,7 @@
     }
     if (failed) {
       const h = reached.get(p.status);
-      const li = el('li', 'fail');
+      const li = el('li', 'fail'); li.dataset.status = p.status; li.dataset.reached = true;
       li.append(el('div', 'dot', '✕'));
       const body = el('div');
       body.append(el('div', 'tl-title', (BAD[p.status] || p.status) + '  ·  ' + p.status + (p.failureCode ? ' / ' + p.failureCode : '')));
